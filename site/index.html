@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>쌤허브</title>
+  <script src="/shared/ui/js/theme.js"></script>
+  <link rel="stylesheet" href="/shared/ui/css/tokens.css">
+  <link rel="stylesheet" href="/shared/ui/css/components.css">
+  <link rel="stylesheet" href="/shared/ui/css/app-window.css">
+  <link rel="stylesheet" href="css/newscaster.css">
+  <link rel="stylesheet" href="/shared/ui/css/fonts.css">
+  <link rel="stylesheet" href="/shared/ui/css/skin-apple.css">
+  <!-- 태블릿에 설치(홈 화면 아이콘) + 인터넷 없이 열기(sw.js, js/offline.js) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="img/icon-192.png">
+  <link rel="apple-touch-icon" href="img/icon-192.png">
+  <meta name="theme-color" content="#0071e3">
+  <script src="/shared/ui/js/ui.js" defer></script>
+  <script>
+    /* 앱 설치: 크롬이 "설치할 수 있어요"를 알려 주면 잡아 두었다가 '앱으로 설치' 단추로 띄운다(js/boot.js) */
+    addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); window.__ncInstall = e; document.dispatchEvent(new Event("nc:installable")); });
+  </script>
+  <script type="module" src="js/boot.js"></script>
+</head>
+<body class="ss-appwin nc">
+  <!-- 왼쪽 위는 앱 이름표 자리: 비워 둔다. 앱 이름은 넣지 않는다 -->
+  <header class="nc-bar">
+    <nav class="nc-steps" data-nc-steps hidden aria-label="만드는 순서">
+      <button type="button" class="nc-step" data-go="ready">1 역할</button>
+      <button type="button" class="nc-step" data-go="shoot">2 촬영</button>
+      <button type="button" class="nc-step" data-go="finish">3 완성</button>
+    </nav>
+    <span class="nc-bar__end">
+      <button type="button" class="nc-step" data-nc-install hidden>앱으로 설치</button>
+      <button type="button" class="nc-step" data-nc-invite hidden>학생 초대 (QR)</button>
+      <button type="button" class="nc-step" data-nc-new hidden>새 방송</button>
+    </span>
+  </header>
+
+  <main class="nc-main">
+    <div data-nc-status></div>
+
+    <section class="nc-view" data-view="ready" hidden>
+      <h1 class="nc-title">역할 정하기</h1>
+      <p>방송 이름을 정하고 역할을 나눠요. 이름은 영상 속 이름표와 끝 화면에 나와요.</p>
+      <div class="nc-grid">
+        <label class="nc-field"><span class="ss-label">방송 이름</span>
+          <input class="ss-input ss-input--lg" data-nc-show maxlength="12" autocomplete="off" placeholder="우리 반 뉴스"></label>
+      </div>
+      <div class="nc-grid" data-nc-roles></div>
+      <div class="nc-foot">
+        <span></span>
+        <button type="button" class="ss-btn ss-btn--main" data-go="shoot">다음: 촬영</button>
+      </div>
+    </section>
+
+    <section class="nc-view" data-view="shoot" hidden>
+      <div class="nc-scenes" role="group" aria-label="장면" data-nc-scenes></div>
+      <div class="nc-shoot">
+        <div class="nc-screen">
+          <div class="nc-frame">
+            <canvas class="nc-canvas" width="1280" height="720" data-nc-stage aria-label="촬영 미리 보기"></canvas>
+            <span class="ss-badge ss-badge--live nc-rec" data-nc-rec hidden></span>
+            <div class="nc-count" data-nc-count hidden aria-live="assertive"></div>
+            <div class="nc-cammsg" data-nc-cam-msg hidden>
+              <div class="ss-alert ss-alert--error" role="alert"><p data-nc-cam-text></p></div>
+              <button type="button" class="ss-btn ss-btn--main" data-nc-cam-retry>카메라 다시 켜기</button>
+            </div>
+          </div>
+          <div class="nc-actions">
+            <button type="button" class="ss-btn ss-btn--danger" data-nc-record>녹화 시작</button>
+            <button type="button" class="ss-btn" data-nc-play hidden>▶ 장면 보기</button>
+            <button type="button" class="ss-btn" data-nc-save-clip hidden>장면 저장</button>
+            <!-- 마이크 소리 막대: 말하면 움직인다(녹음되는지 바로 확인) -->
+            <label class="nc-mic" data-nc-mic hidden><span class="nc-mic__k">마이크</span>
+              <meter class="nc-mic__bar" min="0" max="1" low="0.08" high="0.85" optimum="0.4" value="0" data-nc-mic-level></meter></label>
+          </div>
+          <p class="nc-note" data-nc-cut-state role="status" hidden></p>
+          <p class="nc-note" data-nc-mic-note hidden>마이크가 꺼져 있어 소리 없이 찍혀요. 마이크를 허용해 주세요.</p>
+          <p class="nc-note" data-nc-hint></p>
+        </div>
+        <div class="nc-controls">
+          <label class="nc-field"><span class="ss-label">뉴스 자막</span>
+            <input class="ss-input ss-input--lg" data-nc-caption maxlength="30" autocomplete="off" placeholder="없어도 돼요"></label>
+          <div class="nc-field"><span class="ss-label">배경</span>
+            <div class="nc-row" role="group" aria-label="배경 사용">
+              <button type="button" class="nc-chip" data-nc-usebg="on">배경 사용</button>
+              <button type="button" class="nc-chip" data-nc-usebg="off">배경 미사용</button>
+            </div></div>
+          <div class="nc-field" data-nc-bgset>
+            <div class="nc-cards" role="group" aria-label="배경 고르기" data-nc-bgs></div>
+            <div data-nc-photo-slot></div>
+          </div>
+          <div class="nc-set" data-nc-deskset><span class="nc-set__k">데스크</span>
+            <div class="nc-mini" role="group" aria-label="앵커 데스크">
+              <button type="button" class="nc-chip" data-nc-desk="on">사용</button>
+              <button type="button" class="nc-chip" data-nc-desk="off">미사용</button>
+            </div></div>
+          <!-- 카메라 설정: 기상캐스터 스튜디오와 같다(이름 + 작은 단추 한 줄씩) -->
+          <div class="nc-set"><span class="nc-set__k">화질</span>
+            <div class="nc-mini" role="group" aria-label="화질">
+              <button type="button" class="nc-chip" data-nc-quality="low">낮음</button>
+              <button type="button" class="nc-chip" data-nc-quality="mid">중간</button>
+              <button type="button" class="nc-chip" data-nc-quality="high">높음</button>
+            </div></div>
+          <p class="nc-note nc-note--sm" data-nc-quality-note hidden>높음은 성능 좋은 기기에서 써요. 끊기면 중간·낮음으로.</p>
+          <div class="nc-set" data-nc-facing-set><span class="nc-set__k">카메라</span>
+            <div class="nc-mini" role="group" aria-label="카메라">
+              <button type="button" class="nc-chip" data-nc-facing="environment">뒤</button>
+              <button type="button" class="nc-chip" data-nc-facing="user">앞(셀카)</button>
+            </div></div>
+          <div class="nc-set" data-nc-lookset><span class="nc-set__k">위치</span>
+            <div class="nc-mini" role="group" aria-label="서 있는 곳">
+              <button type="button" class="nc-chip" data-nc-pos="left">왼쪽</button>
+              <button type="button" class="nc-chip" data-nc-pos="center">가운데</button>
+              <button type="button" class="nc-chip" data-nc-pos="right">오른쪽</button>
+            </div></div>
+          <div class="nc-set" data-nc-lookset><span class="nc-set__k">크기</span>
+            <div class="nc-mini" role="group" aria-label="크기">
+              <button type="button" class="nc-chip" data-nc-size="sm">작게</button>
+              <button type="button" class="nc-chip" data-nc-size="md">보통</button>
+              <button type="button" class="nc-chip" data-nc-size="lg">크게</button>
+            </div></div>
+        </div>
+      </div>
+      <div class="nc-foot">
+        <button type="button" class="ss-btn" data-go="ready">이전</button>
+        <button type="button" class="ss-btn ss-btn--main" data-go="finish">다음: 완성</button>
+      </div>
+    </section>
+
+    <section class="nc-view" data-view="finish" hidden>
+      <h1 class="nc-title">완성</h1>
+      <div class="nc-shoot">
+        <div class="nc-screen">
+          <div class="nc-frame">
+            <canvas class="nc-canvas" data-nc-merge-canvas aria-label="완성 영상 미리 보기"></canvas>
+            <video class="nc-video" controls playsinline data-nc-final hidden></video>
+          </div>
+          <div data-nc-merging hidden>
+            <progress class="nc-progress" max="1" value="0" data-nc-progress></progress>
+            <p class="nc-note">합치는 중 <b data-nc-pct>0%</b> · 화면을 끄거나 다른 앱으로 가지 마세요.</p>
+            <button type="button" class="ss-btn" data-nc-cancel>그만하기</button>
+          </div>
+          <p class="nc-note" data-nc-info></p>
+        </div>
+        <div class="nc-controls">
+          <div class="nc-field" data-nc-cliplist></div>
+          <div class="nc-field"><span class="ss-label">완성 영상 화질</span>
+            <div class="nc-mini" role="group" aria-label="완성 영상 화질">
+              <button type="button" class="nc-chip" data-nc-q="low">낮음 360p</button>
+              <button type="button" class="nc-chip" data-nc-q="mid">중간 720p</button>
+              <button type="button" class="nc-chip" data-nc-q="high">높음 1080p</button>
+            </div>
+            <span class="nc-note nc-note--sm" data-nc-q-size></span></div>
+          <button type="button" class="ss-btn ss-btn--main" data-nc-merge>장면 합치기</button>
+          <button type="button" class="ss-btn ss-btn--main" data-nc-download disabled>합친 영상 저장</button>
+        </div>
+      </div>
+      <div class="nc-foot">
+        <button type="button" class="ss-btn" data-go="shoot">이전</button>
+        <span></span>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

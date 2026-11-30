@@ -1,0 +1,81 @@
+/* 뉴스캐스터 화면 CSS. 색·글꼴·모서리는 --as-* 변수만 쓴다(스타일 번호가 비면 애플 기본).
+   학생이 태블릿으로 쓰므로 글자 20px, 누르는 곳 52px 이상. 영상 속 그림 색은 js/art.js 에 있다. */
+.nc { font-size: 20px; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.nc [hidden] { display: none !important; }
+
+/* 위쪽 메뉴: 왼쪽 위 앱 이름표 자리를 비우고, 이름표와 가운데 선을 맞춘다 */
+.nc-bar { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--ss-appbadge-h, 56px); height: 56px;
+  padding: 0 16px 0 var(--ss-appbadge-w, 16px); overflow-x: auto; }
+.nc-steps, .nc-bar__end { display: flex; gap: 6px; }
+.nc-bar__end { margin-left: auto; }
+.nc-step { min-height: 44px; padding: 0 16px; white-space: nowrap; cursor: pointer; border: 0; border-radius: 980px;
+  background: transparent; color: var(--as-ink); font: 700 var(--ss-appbadge-size) var(--as-ff); }
+.nc-step[aria-current] { background: var(--as-acc); color: var(--as-on-acc); }
+.nc-step:disabled { opacity: .45; cursor: not-allowed; }
+
+.nc-main { flex: 1; min-height: 0; overflow-y: auto; width: 100%; padding: 10px max(16px, calc((100% - 1240px) / 2)) 96px; }
+.nc-view { display: grid; gap: 14px; align-content: start; }
+.nc-title { font: 700 28px/1.3 var(--as-fh); }
+.nc-note { font-size: 18px; opacity: .8; }
+.nc .ss-label { font-size: 20px; color: inherit; }
+.nc .ss-input--lg { width: 100%; min-height: 56px; font-size: 20px; }
+.nc .ss-btn { min-height: 52px; font-size: 20px; padding: 0 22px; }
+.nc-field { display: grid; gap: 6px; align-content: start; }
+.nc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.nc-foot { display: flex; justify-content: space-between; gap: 12px; }
+
+.nc-scenes, .nc-row, .nc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.nc-scene, .nc-chip, .nc-card { cursor: pointer; border: var(--as-bw) solid var(--as-bd); border-radius: var(--as-rad);
+  background: var(--as-card); color: var(--as-ink); font: 700 20px var(--as-ff); }
+.nc-scene { flex: 1 1 240px; display: grid; gap: 2px; min-height: 60px; padding: 8px 14px; }
+.nc-scene small { font-size: 16px; font-weight: 400; }
+.nc-chip { flex: 1; min-height: 52px; padding: 0 14px; }
+.nc :is(.nc-scene, .nc-chip)[aria-pressed="true"] { background: var(--as-acc); color: var(--as-on-acc); border-color: var(--as-acc); }
+.nc :is(.nc-scene, .nc-chip, .nc-card):disabled { opacity: .5; cursor: not-allowed; }
+
+/* 왼쪽 촬영 화면, 오른쪽 설정(태블릿 가로) */
+.nc-shoot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 320px); gap: 16px; align-items: start; }
+.nc-screen, .nc-controls { display: grid; gap: 10px; align-content: start; min-width: 0; }
+.nc-frame { position: relative; width: 100%; max-width: calc((100dvh - 330px) * 16 / 9); min-width: min(100%, 420px); margin: 0 auto;
+  aspect-ratio: 16 / 9; border-radius: var(--as-rad); overflow: hidden; background: var(--as-ink); }
+.nc-canvas, .nc-frame .nc-video { display: block; width: 100%; height: 100%; }
+.nc-video { width: 100%; max-height: 60dvh; }
+.nc-actions { justify-content: center; }
+.nc-rec { position: absolute; top: 12px; left: 12px; font-size: 18px; }
+.nc-count { position: absolute; inset: 0; display: grid; place-items: center; font: 700 140px var(--as-fh); color: var(--as-card); text-shadow: 0 4px 24px var(--as-ink); }
+.nc-cammsg { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: 16px; background: var(--as-card); }
+.nc-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.nc-card { display: grid; gap: 4px; padding: 4px; font-size: 15px; }
+.nc-card canvas { width: 100%; height: auto; border-radius: 6px; }
+.nc .nc-card[aria-pressed="true"] { border-color: var(--as-acc); outline: 3px solid var(--as-acc); }
+.nc-cliprow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--as-bd); }
+.nc-cliprow__text { flex: 1 1 100%; }
+.nc-cliprow__text small { font-size: 17px; opacity: .8; }
+.nc-cliprow .ss-btn { flex: 1; padding: 0 10px; }
+.nc-photo-btn { width: 100%; }
+/* 파일 고르기: label(단추 모양) 안에 숨긴 input */
+.nc label.ss-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.nc-file { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.nc label.is-off { opacity: .5; pointer-events: none; }
+/* 카메라 설정: 이름 + 작은 단추 한 줄씩(촬영 화면 높이 안에 들어가게, 기상캐스터 스튜디오와 같은 모양) */
+.nc-set { display: grid; grid-template-columns: 66px minmax(0, 1fr); align-items: center; gap: 8px; }
+.nc-set__k { font: 700 17px var(--as-fh); }
+.nc-mini { display: flex; gap: 4px; }
+.nc-mini .nc-chip { flex: 1 1 0; min-height: 44px; padding: 0 6px; font-size: 17px; white-space: nowrap; }
+.nc-note--sm { font-size: 16px; }
+.nc-mic { flex: 1 1 100%; display: flex; align-items: center; gap: 8px; }
+.nc-mic__k { font: 700 16px var(--as-fh); white-space: nowrap; }
+.nc-mic__bar { flex: 1; width: 100%; height: 14px; }
+.nc-qr svg { display: block; width: min(100%, 300px); margin: 8px auto; }
+.nc-progress { width: 100%; height: 16px; accent-color: var(--as-acc); }
+
+/* 카메라 영상을 읽기 위한 숨은 요소(일부 브라우저는 화면에 붙어 있어야 그림이 나온다) */
+.nc-hidden-media { position: fixed; left: 0; top: 0; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+
+@media (max-width: 900px), (orientation: portrait) {
+  .nc-shoot { grid-template-columns: minmax(0, 1fr); }
+  .nc-frame { max-width: none; }
+}
+@media (max-width: 720px) {
+  .nc-step { padding: 0 8px; }
+}
