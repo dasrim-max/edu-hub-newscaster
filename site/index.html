@@ -81,14 +81,14 @@
           <p class="nc-note" data-nc-hint></p>
         </div>
         <div class="nc-controls">
-          <label class="nc-field"><span class="ss-label">뉴스 자막</span>
-            <input class="ss-input ss-input--lg" data-nc-caption maxlength="30" autocomplete="off" placeholder="없어도 돼요"></label>
-          <div class="nc-field"><span class="ss-label">배경</span>
-            <div class="nc-row" role="group" aria-label="배경 사용">
-              <button type="button" class="nc-chip" data-nc-usebg="on">배경 사용</button>
-              <button type="button" class="nc-chip" data-nc-usebg="off">배경 미사용</button>
+          <label class="nc-set nc-set--wide"><span class="nc-set__k">자막</span>
+            <input class="ss-input nc-input" data-nc-caption maxlength="30" autocomplete="off" placeholder="뉴스 자막 (없어도 돼요)"></label>
+          <div class="nc-set"><span class="nc-set__k">배경</span>
+            <div class="nc-mini" role="group" aria-label="배경 사용">
+              <button type="button" class="nc-chip" data-nc-usebg="on">사용</button>
+              <button type="button" class="nc-chip" data-nc-usebg="off">미사용</button>
             </div></div>
-          <div class="nc-field" data-nc-bgset>
+          <div class="nc-field nc-set--wide" data-nc-bgset>
             <div class="nc-cards" role="group" aria-label="배경 고르기" data-nc-bgs></div>
             <div data-nc-photo-slot></div>
           </div>
@@ -131,7 +131,7 @@
     </section>
 
     <section class="nc-view" data-view="finish" hidden>
-      <h1 class="nc-title">완성</h1>
+      <h1 class="nc-sr">완성</h1>
       <div class="nc-shoot">
         <div class="nc-screen">
           <div class="nc-frame">
@@ -147,7 +147,7 @@
         </div>
         <div class="nc-controls">
           <div class="nc-field" data-nc-cliplist></div>
-          <div class="nc-field"><span class="ss-label">완성 영상 화질</span>
+          <div class="nc-field"><span class="nc-set__k">완성 영상 화질</span>
             <div class="nc-mini" role="group" aria-label="완성 영상 화질">
               <button type="button" class="nc-chip" data-nc-q="low">낮음 360p</button>
               <button type="button" class="nc-chip" data-nc-q="mid">중간 720p</button>
