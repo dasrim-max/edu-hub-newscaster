@@ -14,6 +14,8 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 const button = (cls, text, onclick) => { const b = el("button", cls, text); b.type = "button"; b.onclick = onclick; return b; };
+/** 숫자 뒤 을/를: 장면 2를, 장면 3을 */
+const eul = (n) => ("2459".includes(String(n).slice(-1)) ? `${n}를` : `${n}을`);
 const toast = (msg) => window.SSUI?.toast?.(msg, { timeout: 3500 });
 /** 파일 고르기 단추(label 안에 숨은 input). onFile(file) */
 function fileButton(cls, text, accept, onFile) {
@@ -31,7 +33,7 @@ function fileButton(cls, text, accept, onFile) {
 function sortable(box, { onDone, onTap, locked = () => false }) {
   box.addEventListener("pointerdown", (e) => {
     const card = e.target.closest("[data-id]");
-    if (!card || !box.contains(card) || e.button > 0) return;
+    if (!card || !box.contains(card) || e.button > 0 || e.target.closest("button")) return;
     const x0 = e.clientX, y0 = e.clientY, before = [...box.querySelectorAll("[data-id]")].map((c) => c.dataset.id);
     let dragging = false;
     // 카드를 DOM 에서 옮기면 포인터 잡기(capture)가 풀리므로, 움직임·떼기는 문서 전체에서 받는다(같은 포인터만)
@@ -64,7 +66,7 @@ function sortable(box, { onDone, onTap, locked = () => false }) {
   });
   box.addEventListener("keydown", (e) => {
     const card = e.target.closest("[data-id]");
-    if (card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onTap(card.dataset.id); }
+    if (card && !e.target.closest("button") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onTap(card.dataset.id); }
   });
 }
 
@@ -144,6 +146,12 @@ export async function startApp(ctx = {}) {
       card.append(shot, el("span", "nc-sb__name", sceneName(st.scenes, s)), el("small", `nc-sb__sub${mode === "finish" && !c ? " is-off" : ""}`, sub));
       card.setAttribute("aria-label", `장면 ${i + 1} ${sceneName(st.scenes, s)}, ${typeOf(s).label}. ${sub}`);
       if (locked) card.classList.add("is-locked");
+      if (mode === "setup" && st.scenes.length > 1) {
+        const del = button("nc-sb__del", "×", () => { if (busy()) return; sceneId = s.id; renderBoard("setup"); renderEditor(); deleteScene(); });
+        del.setAttribute("aria-label", `장면 ${i + 1} ${sceneName(st.scenes, s)} 지우기`);
+        del.disabled = locked;
+        card.append(del);
+      }
       return card;
     });
     if (mode === "setup" && st.scenes.length < MAX_SCENES) {
@@ -179,7 +187,7 @@ export async function startApp(ctx = {}) {
       const s = newScene(type);
       st.scenes.push(s); sceneId = s.id; final = null; save();
       renderBoard("setup"); renderEditor();
-      toast(type === "custom" ? `장면 ${st.scenes.length}을 넣었어요. 아래에서 장면 이름과 등장인물을 적어요.` : `장면 ${st.scenes.length}을 넣었어요. 아래에서 장면 이름과 나오는 사람을 정해요.`);
+      toast(type === "custom" ? `장면 ${eul(st.scenes.length)} 넣었어요. 아래에서 장면 이름과 등장인물을 적어요.` : `장면 ${eul(st.scenes.length)} 넣었어요. 아래에서 장면 이름과 나오는 사람을 정해요.`);
     };
     const choices = el("div", "nc-addtype");
     for (const [type, t] of Object.entries(SCENE_TYPES)) {
@@ -306,7 +314,7 @@ export async function startApp(ctx = {}) {
     const s = cur();
     if (busy() || st.scenes.length <= 1) return;
     const text = clips[s.id] ? "이 장면에서 찍은 영상과 고른 사진도 이 태블릿에서 지워져요. 남기려면 먼저 '장면 저장'을 해요." : "장면과 그 장면의 역할 분담이 지워져요.";
-    if (!(await ask({ title: `장면 ${noOf(s.id)}을 지울까요?`, text: `${titleOf(s.id)}: ${text}`, ok: "지우기", danger: true, large: true }))) return;
+    if (!(await ask({ title: `장면 ${eul(noOf(s.id))} 지울까요?`, text: `${titleOf(s.id)}: ${text}`, ok: "지우기", danger: true, large: true }))) return;
     const i = st.scenes.indexOf(s);
     st.scenes.splice(i, 1);
     await dropSceneFiles(s.id);
