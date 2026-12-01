@@ -79,3 +79,39 @@
 @media (max-width: 720px) {
   .nc-step { padding: 0 8px; }
 }
+
+/* ───── 스토리보드(방송 설정·완성): 장면 카드를 누르면 고르기, 끌면(마우스·손가락) 순서 바꾸기 ───── */
+.nc-sub { font: 700 22px/1.3 var(--as-fh); display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.nc-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.nc-sb { position: relative; display: grid; gap: 4px; align-content: start; min-height: 52px; padding: 8px; cursor: grab; text-align: left;
+  border: var(--as-bw) solid var(--as-bd); border-radius: var(--as-rad); background: var(--as-card); color: var(--as-ink); font: inherit;
+  touch-action: none; user-select: none; -webkit-user-select: none; }
+.nc-sb[aria-current="true"] { border-color: var(--as-acc); outline: 3px solid var(--as-acc); }
+.nc-sb:focus-visible { outline: 3px solid var(--as-acc); outline-offset: 2px; }
+.nc-sb.is-drag { opacity: .55; cursor: grabbing; transform: scale(1.03); z-index: 1; }
+.nc-sb.is-locked { cursor: default; opacity: .6; }
+.nc-sb__shot { position: relative; }
+.nc-sb__shot canvas { display: block; width: 100%; height: auto; border-radius: 6px; }
+.nc-sb__no { position: absolute; top: 6px; left: 6px; min-width: 32px; height: 32px; padding: 0 8px; display: grid; place-items: center;
+  border-radius: 980px; background: var(--as-acc); color: var(--as-on-acc); font: 700 18px var(--as-fh); }
+.nc-sb__name { font: 700 20px var(--as-fh); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-sb__sub { font-size: 16px; opacity: .8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-sb__sub.is-off { opacity: .55; }
+.nc-sb--add { place-items: center; align-content: center; border-style: dashed; cursor: pointer; touch-action: manipulation; text-align: center; }
+.nc-sb--add .nc-sb__plus { font-size: 36px; line-height: 1; }
+.nc-sb--add:disabled { opacity: .5; cursor: not-allowed; }
+
+/* 고른 장면 고치기: 이름 · 역할 분담 · 순서 옮기기 · 지우기 */
+.nc-editor { display: grid; gap: 12px; padding: 16px; border: var(--as-bw) solid var(--as-bd); border-radius: var(--as-rad); background: var(--as-card); }
+.nc-editor__head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.nc-editor__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.nc-spacer { flex: 1; }
+
+/* 장면 추가: 종류 고르기 */
+.nc-addtype { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.nc-addtype__btn { display: grid; gap: 6px; padding: 10px; min-height: 52px; text-align: left; cursor: pointer;
+  border: var(--as-bw) solid var(--as-bd); border-radius: var(--as-rad); background: var(--as-card); color: var(--as-ink); font: inherit; }
+.nc-addtype__btn canvas { width: 100%; height: auto; border-radius: 6px; }
+.nc-addtype__btn b { font: 700 20px var(--as-fh); }
+.nc-addtype__btn small { font-size: 16px; opacity: .8; }
+.nc-clipacts { display: grid; gap: 8px; }

@@ -1,27 +1,33 @@
 // 장면·배경·역할 정의와 저장 값 정리. 화면(DOM)을 쓰지 않는다.
+// 방송 = 장면 목록(순서대로, 스토리보드). 장면마다 종류(뉴스룸·기자 인터뷰), 이름, 출연자(역할 분담), 배경·자막·카메라 배치를 가진다.
 export const APP_SLUG = "newscaster";
 export const MAX_CLIP_SEC = 120;
+export const MAX_SCENES = 6;
 
-export const SCENES = [
-  { id: "studio", no: 1, label: "뉴스룸", hint: "아나운서가 카메라를 보고 뉴스를 전해요. 카메라맨은 화면에 머리가 잘리지 않는지 확인해요." },
-  { id: "street", no: 2, label: "기자-시민 인터뷰", hint: "기자는 왼쪽, 시민은 오른쪽에 나란히 서요. 태블릿은 가로로 들어요." },
-];
+/** 장면 종류. roles: 그 종류의 장면에서 정하는 역할(optional 은 비우면 쓰지 않는다) */
+export const SCENE_TYPES = {
+  studio: {
+    label: "뉴스룸",
+    hint: "아나운서가 카메라를 보고 뉴스를 전해요. 카메라맨은 화면에 머리가 잘리지 않는지 확인해요.",
+    roles: [{ id: "anchor", label: "아나운서" }, { id: "camera", label: "카메라맨", optional: true, offscreen: true }],
+  },
+  street: {
+    label: "기자 인터뷰",
+    hint: "기자는 왼쪽, 시민은 오른쪽에 나란히 서요. 태블릿은 가로로 들어요.",
+    roles: [
+      { id: "reporter", label: "기자 1" }, { id: "reporter2", label: "기자 2", optional: true },
+      { id: "citizen", label: "시민 1" }, { id: "citizen2", label: "시민 2", optional: true },
+      { id: "camera", label: "카메라맨", optional: true, offscreen: true },
+    ],
+  },
+};
+export const typeOf = (scene) => SCENE_TYPES[scene?.type] || SCENE_TYPES.studio;
 
-// "photo" = 학생이 고른 내 사진(이 태블릿에만 저장)
+// "photo" = 학생이 고른 내 사진(이 태블릿에만 저장, 장면마다)
 export const BACKGROUNDS = {
   studio: [{ id: "gold", label: "골드 뉴스룸" }, { id: "blue", label: "블루 뉴스룸" }, { id: "neon", label: "네온 뉴스룸" }],
   street: [{ id: "school", label: "학교" }, { id: "road", label: "거리" }, { id: "park", label: "공원" }],
 };
-
-// optional: 비워 두면 그 역할은 쓰지 않는다(이름표·끝 화면에 안 나옴)
-export const ROLES = [
-  { id: "anchor", label: "아나운서", note: "장면 1" },
-  { id: "camera", label: "카메라맨", note: "촬영 담당" },
-  { id: "reporter", label: "기자 1", note: "장면 2" },
-  { id: "reporter2", label: "기자 2", note: "없으면 비워 둬요", optional: true },
-  { id: "citizen", label: "시민 1", note: "장면 2" },
-  { id: "citizen2", label: "시민 2", note: "없으면 비워 둬요", optional: true },
-];
 
 /** 화질(기상캐스터 스튜디오와 같음): 촬영 화면·장면 녹화 크기, 카메라 해상도, 녹화 비트레이트가 함께 바뀐다.
  *  clip = 장면 녹화 비트레이트, out = 완성 영상(합치기) 비트레이트, mbPerMin = 완성 영상 1분 크기(대략) */
@@ -35,44 +41,90 @@ export const qualityOf = (k) => QUALITIES[k] || QUALITIES.mid;
 export const POSITIONS = { left: 0.27, center: 0.5, right: 0.73 };
 export const SIZES = { sm: 0.8, md: 1, lg: 1.18 };
 
+const has = (obj, key) => Object.hasOwn(obj, String(key));
+const text = (v, max, fallback = "") => (typeof v === "string" ? v.slice(0, max) : fallback);
+let seq = 0;
+/** 새 장면 번호(이 기기 안에서만 쓰는 이름표. 찍은 영상·고른 사진의 저장 이름에 쓴다) */
+export const newSceneId = () => `s${Date.now().toString(36)}${(seq++).toString(36)}`;
+
+/** 새 장면. type = "studio" | "street" */
+export function newScene(type = "studio", id = newSceneId()) {
+  const t = has(SCENE_TYPES, type) ? type : "studio";
+  return {
+    id, type: t, name: "",
+    people: Object.fromEntries(SCENE_TYPES[t].roles.map((r) => [r.id, ""])),
+    useBg: true, bg: BACKGROUNDS[t][0].id, caption: "", pos: "center", size: "md",
+    ...(t === "studio" ? { desk: true } : {}),
+  };
+}
+
+// 처음 장면 두 개는 예전 판과 같은 번호(studio·street)를 써서, 이 태블릿에 남은 영상·사진을 그대로 이어 쓴다
 export const defaultState = () => ({
   show: "우리 반 뉴스",
-  roles: Object.fromEntries(ROLES.map((r) => [r.id, ""])),
-  scenes: {
-    studio: { useBg: true, bg: "gold", caption: "", pos: "center", size: "md", desk: true },
-    street: { useBg: true, bg: "school", caption: "", pos: "center", size: "md" },
-  },
+  scenes: [newScene("studio", "studio"), newScene("street", "street")],
   facing: "environment",
   quality: "mid",
 });
 
-const text = (v, max, fallback = "") => (typeof v === "string" ? v.slice(0, max) : fallback);
+function cleanScene(from, fallbackId) {
+  if (!from || typeof from !== "object" || !has(SCENE_TYPES, from.type)) return null;
+  const id = /^[a-z0-9]{1,24}$/.test(String(from.id)) ? from.id : fallbackId;
+  const s = newScene(from.type, id);
+  s.name = text(from.name, 16);
+  for (const r of SCENE_TYPES[s.type].roles) s.people[r.id] = text(from.people?.[r.id], 20);
+  s.useBg = from.useBg !== false;
+  if ("desk" in s) s.desk = from.desk !== false;
+  if (from.bg === "photo" || BACKGROUNDS[s.type].some((b) => b.id === from.bg)) s.bg = from.bg;
+  s.caption = text(from.caption, 30);
+  if (has(POSITIONS, from.pos)) s.pos = from.pos;
+  if (has(SIZES, from.size)) s.size = from.size;
+  return s;
+}
 
-/** 저장해 둔 값이 깨졌거나 옛 모양이어도 앱이 열리게, 아는 값만 옮긴다 */
+/** 저장해 둔 값이 깨졌거나 옛 모양이어도 앱이 열리게, 아는 값만 옮긴다.
+ *  옛 모양(장면 2개 고정 + 역할 한 곳)은 장면 목록으로 옮긴다: 역할은 그 장면의 출연자로 */
 export function cleanState(saved) {
   const st = defaultState();
   if (!saved || typeof saved !== "object") return st;
   st.show = text(saved.show, 12, st.show);
-  for (const r of ROLES) st.roles[r.id] = text(saved.roles?.[r.id], 20);
-  for (const s of SCENES) {
-    const from = saved.scenes?.[s.id], to = st.scenes[s.id];
-    if (!from) continue;
-    to.useBg = from.useBg !== false;
-    if ("desk" in to) to.desk = from.desk !== false;
-    if (from.bg === "photo" || BACKGROUNDS[s.id].some((b) => b.id === from.bg)) to.bg = from.bg;
-    to.caption = text(from.caption, 30);
-    if (Object.hasOwn(POSITIONS, String(from.pos))) to.pos = from.pos;
-    if (Object.hasOwn(SIZES, String(from.size))) to.size = from.size;
+  if (Array.isArray(saved.scenes)) {
+    const seen = new Set();
+    st.scenes = saved.scenes.slice(0, MAX_SCENES).map((s, i) => cleanScene(s, `x${i}`))
+      .filter((s) => s && !seen.has(s.id) && seen.add(s.id));
+    if (!st.scenes.length) st.scenes = defaultState().scenes;
+  } else if (saved.scenes && typeof saved.scenes === "object") {
+    const r = saved.roles || {};
+    st.scenes = ["studio", "street"].map((type) => cleanScene({ ...saved.scenes[type], id: type, type, people: r }, type) || newScene(type, type));
   }
   if (saved.facing === "user") st.facing = "user";
-  if (Object.hasOwn(QUALITIES, String(saved.quality))) st.quality = saved.quality;
+  if (has(QUALITIES, saved.quality)) st.quality = saved.quality;
   return st;
 }
 
-/** 이름표·끝 화면에 나올 사람들: [[역할, 이름], ...] (비운 기자 2·시민 2 는 빠진다) */
-export function people(roles, ids) {
-  return ROLES.filter((r) => ids.includes(r.id) && (!r.optional || roles[r.id].trim()))
-    .map((r) => [r.label.replace(/ \d$/, ""), roles[r.id].trim()]);
+/** 장면 이름: 적은 이름, 없으면 "뉴스룸 2"처럼 같은 종류 안의 차례로 */
+export function sceneName(scenes, scene) {
+  if (scene.name.trim()) return scene.name.trim();
+  const same = scenes.filter((s) => s.type === scene.type);
+  return same.length > 1 ? `${typeOf(scene).label} ${same.findIndex((s) => s.id === scene.id) + 1}` : typeOf(scene).label;
+}
+
+/** 그 장면 화면에 이름표로 나올 사람들: [[역할, 이름], ...] (카메라맨·비운 기자 2·시민 2 는 빠진다). ids 로 고를 수 있다 */
+export function onScreen(scene, ids = null) {
+  return typeOf(scene).roles
+    .filter((r) => !r.offscreen && (!ids || ids.includes(r.id)) && (!r.optional || scene.people[r.id]?.trim()))
+    .map((r) => [r.label.replace(/ \d$/, ""), (scene.people[r.id] || "").trim()]);
+}
+
+/** 끝 화면 "함께한 사람들": 모든 장면의 이름을 역할별로 모아 겹치는 것을 뺀다. [[역할, "이름, 이름"], ...] */
+export function credits(scenes) {
+  const order = ["아나운서", "기자", "시민", "카메라맨"], by = new Map(order.map((k) => [k, []]));
+  for (const s of scenes) {
+    for (const r of typeOf(s).roles) {
+      const name = (s.people[r.id] || "").trim(), role = r.label.replace(/ \d$/, "");
+      if (name && !by.get(role).includes(name)) by.get(role).push(name);
+    }
+  }
+  return order.filter((k) => by.get(k).length).map((k) => [k, by.get(k).join(", ")]);
 }
 
 /** 파일 이름에 쓸 수 없는 글자를 뺀다 */

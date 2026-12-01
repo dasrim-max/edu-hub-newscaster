@@ -1,7 +1,7 @@
 // 영상 속 그림(캔버스): 기본 배경 사진 6가지(뉴스룸 3·인터뷰 3, site/img), 앵커 데스크(기상캐스터 스튜디오와 같은 그림), 뉴스 자막, 시작·끝 화면.
 // 여기 색 값은 화면 틀이 아니라 영상 속 "꾸미기"다 — CLAUDE.md 의 꾸미기 전용 파일 예외.
 // 모든 함수는 1280×720 좌표로 그린다.
-import { ROLES, people } from "./data.js";
+import { credits } from "./data.js";
 
 export const W = 1280, H = 720;
 const FAMILY = '"Pretendard", "Noto Sans KR", system-ui, sans-serif';
@@ -87,13 +87,13 @@ export function drawBackground(ctx, scene, id) {
 
 /* ───── 글자 띠 ───── */
 /** 뉴스 자막: 왼쪽 색 칸 + 흰 띠. 글이 없으면 그리지 않는다 */
-export function drawCaption(ctx, scene, caption) {
+export function drawCaption(ctx, type, caption) {   // type: 장면 종류("studio" 뉴스룸 / "street" 인터뷰)
   const str = String(caption || "").trim();
   if (!str) return;
   ctx.save();
-  rect(ctx, scene === "studio" ? "rgba(0,113,227,.94)" : "rgba(214,32,60,.94)", 80, 610, 180, 74);
+  rect(ctx, type === "studio" ? "rgba(0,113,227,.94)" : "rgba(214,32,60,.94)", 80, 610, 180, 74);
   rect(ctx, "rgba(255,255,255,.93)", 260, 610, 940, 74);
-  ctx.fillStyle = "#fff"; fit(ctx, scene === "studio" ? "뉴스" : "현장", 170, 649, 150, 38, 900, "center");
+  ctx.fillStyle = "#fff"; fit(ctx, type === "studio" ? "뉴스" : "현장", 170, 649, 150, 38, 900, "center");
   ctx.fillStyle = "#111"; fit(ctx, str, 286, 649, 890, 42, 800);
   ctx.restore();
 }
@@ -140,9 +140,8 @@ export function drawTitleCard(ctx, state, p) {
 export function drawEndCard(ctx, state) {
   card(ctx);
   fit(ctx, "함께한 사람들", W / 2, 130, 900, 58, 900, "center");
-  // 이름을 적은 사람만(최대 6명)
-  people(state.roles, ROLES.map((r) => r.id))
-    .filter(([, name]) => name)
+  // 모든 장면의 이름을 역할별로 모아서(같은 이름은 한 번만): 아나운서·기자·시민·카메라맨
+  credits(state.scenes)
     .forEach(([role, name], i) => {
       ctx.fillStyle = "#9fc4ff"; fit(ctx, role, W / 2 - 30, 228 + i * 62, 300, 32, 700, "right");
       ctx.fillStyle = "#fff"; fit(ctx, name, W / 2 + 30, 228 + i * 62, 560, 36, 800);

@@ -2,11 +2,11 @@
 //   배경 사용: 배경(기본 그림·사진 또는 내 사진) + 사람(배경 지운 카메라) + 데스크·방송 이름·이름표 + 자막
 //   배경 미사용: 카메라 화면 그대로 + 자막(적었을 때만)
 import { W, H, drawBackground, drawCover, drawDesk, drawCaption, drawNameTag, drawShowName } from "./art.js";
-import { people, POSITIONS, SIZES } from "./data.js";
+import { onScreen, POSITIONS, SIZES } from "./data.js";
 
-/** myPhotos = { studio, street }: 학생이 고른 배경 사진(없으면 null) */
+/** scene = 장면(state.scenes 의 하나), myPhotos = { 장면 번호: 학생이 고른 배경 사진 } */
 export function drawStage(ctx, { scene, state, camera, cutout, myPhotos = {} }) {
-  const set = state.scenes[scene];
+  const set = scene, type = scene.type;
   ctx.setTransform(ctx.canvas.width / W, 0, 0, ctx.canvas.height / H, 0, 0);
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, W, H);
@@ -14,9 +14,9 @@ export function drawStage(ctx, { scene, state, camera, cutout, myPhotos = {} }) 
   const person = set.useBg && camera.ready ? cutout.person(camera.video) : null;
 
   if (set.useBg) {
-    const mine = set.bg === "photo" ? myPhotos[scene] : null;
+    const mine = set.bg === "photo" ? myPhotos[scene.id] : null;
     if (mine) drawCover(ctx, mine);
-    else drawBackground(ctx, scene, set.bg === "photo" ? "" : set.bg);
+    else drawBackground(ctx, type, set.bg === "photo" ? "" : set.bg);
   }
 
   if (camera.ready && !set.useBg) {
@@ -43,10 +43,10 @@ export function drawStage(ctx, { scene, state, camera, cutout, myPhotos = {} }) 
 
   if (set.useBg) {
     // 앵커 데스크(640~)·자막과 겹치지 않게 이름표를 위로. 두 명이면 위로 한 줄 더 쌓는다
-    const desk = scene === "studio" && set.desk;
+    const desk = type === "studio" && set.desk;
     const tagY = desk || set.caption.trim() ? 548 : 610;
-    const tags = (ids, side) => people(state.roles, ids).forEach(([role, name], i) => drawNameTag(ctx, role, name, side, tagY - i * 62));
-    if (scene === "studio") {
+    const tags = (ids, side) => onScreen(scene, ids).forEach(([role, name], i) => drawNameTag(ctx, role, name, side, tagY - i * 62));
+    if (type === "studio") {
       if (desk) drawDesk(ctx, set.bg);
       tags(["anchor"], "left");
     } else {
@@ -55,5 +55,5 @@ export function drawStage(ctx, { scene, state, camera, cutout, myPhotos = {} }) 
     }
     drawShowName(ctx, state.show);
   }
-  drawCaption(ctx, scene, set.caption);
+  drawCaption(ctx, type, set.caption);
 }

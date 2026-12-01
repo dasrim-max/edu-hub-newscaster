@@ -27,7 +27,7 @@
   <!-- 왼쪽 위는 앱 이름표 자리: 비워 둔다. 앱 이름은 넣지 않는다 -->
   <header class="nc-bar">
     <nav class="nc-steps" data-nc-steps hidden aria-label="만드는 순서">
-      <button type="button" class="nc-step" data-go="ready">1 역할</button>
+      <button type="button" class="nc-step" data-go="ready">1 방송 설정</button>
       <button type="button" class="nc-step" data-go="shoot">2 촬영</button>
       <button type="button" class="nc-step" data-go="finish">3 완성</button>
     </nav>
@@ -42,13 +42,17 @@
     <div data-nc-status></div>
 
     <section class="nc-view" data-view="ready" hidden>
-      <h1 class="nc-title">역할 정하기</h1>
-      <p>방송 이름을 정하고 역할을 나눠요. 이름은 영상 속 이름표와 끝 화면에 나와요.</p>
+      <h1 class="nc-title">방송 설정</h1>
+      <p>방송 이름을 정하고, 장면을 넣어 순서를 정해요. 장면을 누르면 그 장면에 나오는 사람을 나눠요.</p>
       <div class="nc-grid">
         <label class="nc-field"><span class="ss-label">방송 이름</span>
           <input class="ss-input ss-input--lg" data-nc-show maxlength="12" autocomplete="off" placeholder="우리 반 뉴스"></label>
       </div>
-      <div class="nc-grid" data-nc-roles></div>
+      <!-- 스토리보드: 장면 카드(누르면 고르기, 끌면 순서 바꾸기) + 맨 끝 장면 추가 -->
+      <h2 class="nc-sub">장면 순서 <small class="nc-note">끌어서 순서를 바꿔요</small></h2>
+      <div class="nc-board" role="list" aria-label="장면 순서" data-nc-board="setup"></div>
+      <!-- 고른 장면: 이름 · 역할 분담 · 순서 옮기기 · 지우기 -->
+      <div class="nc-editor" data-nc-editor></div>
       <div class="nc-foot">
         <span></span>
         <button type="button" class="ss-btn ss-btn--main" data-go="shoot">다음: 촬영</button>
@@ -132,6 +136,9 @@
 
     <section class="nc-view" data-view="finish" hidden>
       <h1 class="nc-title">완성</h1>
+      <!-- 방송 설정과 같은 스토리보드: 끌어서 마지막 순서를 고르고, 장면을 누르면 아래에서 보기·불러오기·저장 -->
+      <div class="nc-board" role="list" aria-label="장면 순서" data-nc-board="finish"></div>
+      <div class="nc-clipacts" data-nc-clipacts></div>
       <div class="nc-shoot">
         <div class="nc-screen">
           <div class="nc-frame">
@@ -146,7 +153,6 @@
           <p class="nc-note" data-nc-info></p>
         </div>
         <div class="nc-controls">
-          <div class="nc-field" data-nc-cliplist></div>
           <div class="nc-field"><span class="ss-label">완성 영상 화질</span>
             <div class="nc-mini" role="group" aria-label="완성 영상 화질">
               <button type="button" class="nc-chip" data-nc-q="low">낮음 360p</button>
