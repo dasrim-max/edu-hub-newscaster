@@ -3,9 +3,10 @@
 export const APP_SLUG = "newscaster";
 export const MAX_CLIP_SEC = 120;
 export const MAX_SCENES = 6;
-export const MAX_CAST = 4;   // 직접 만든 장면의 등장인물 수
+export const MAX_ONSCREEN = 4;   // 한 장면 화면에 이름표가 나오는 사람 수(정해진 역할 + 더한 등장인물)
 
-/** 장면 종류. roles: 그 종류의 장면에서 정하는 역할(optional 은 비우면 쓰지 않는다) */
+/** 장면 종류. roles: 그 종류의 장면에 늘 있는 역할(optional 은 비워도 됨, offscreen 은 끝 화면에만).
+ *  그 밖의 사람은 장면마다 cast(역할 + 이름)로 더한다(등장인물 ＋) */
 export const SCENE_TYPES = {
   studio: {
     label: "뉴스룸",
@@ -16,8 +17,7 @@ export const SCENE_TYPES = {
     label: "기자 인터뷰",
     hint: "기자는 왼쪽, 시민은 오른쪽에 나란히 서요. 태블릿은 가로로 들어요.",
     roles: [
-      { id: "reporter", label: "기자 1" }, { id: "reporter2", label: "기자 2", optional: true },
-      { id: "citizen", label: "시민 1" }, { id: "citizen2", label: "시민 2", optional: true },
+      { id: "reporter", label: "기자 1" }, { id: "citizen", label: "시민 1" },
       { id: "camera", label: "카메라맨", optional: true, offscreen: true },
     ],
   },
@@ -70,7 +70,7 @@ export function newScene(type = "studio", id = newSceneId()) {
     people: Object.fromEntries(SCENE_TYPES[t].roles.map((r) => [r.id, ""])),
     useBg: true, bg: BACKGROUNDS[t][0].id, caption: "", pos: "center", size: "md",
     desk: t === "studio",   // 앵커 데스크(뉴스룸 장면만 쓴다)
-    ...(t === "custom" ? { cast: [{ role: "", name: "" }] } : {}),
+    cast: t === "custom" ? [{ role: "", name: "" }] : [],   // 더한 등장인물(역할 + 이름)
   };
 }
 
@@ -90,10 +90,16 @@ function cleanScene(from, fallbackId) {
   for (const r of SCENE_TYPES[s.type].roles) s.people[r.id] = text(from.people?.[r.id], 20);
   s.useBg = from.useBg !== false;
   if (s.type === "studio" && typeof from.desk === "boolean") s.desk = from.desk;
-  if (s.type === "custom" && Array.isArray(from.cast)) {
-    s.cast = from.cast.slice(0, MAX_CAST).map((c) => ({ role: text(c?.role, 10), name: text(c?.name, 20) }));
-    if (!s.cast.length) s.cast = [{ role: "", name: "" }];
+  if (Array.isArray(from.cast)) s.cast = from.cast.map((c) => ({ role: text(c?.role, 10), name: text(c?.name, 20) }));
+  // 예전 판의 기자 2·시민 2 칸은 더한 등장인물로 옮긴다
+  if (s.type === "street") {
+    for (const [old, role] of [["reporter2", "기자"], ["citizen2", "시민"]]) {
+      const name = text(from.people?.[old], 20).trim();
+      if (name) s.cast.push({ role, name });
+    }
   }
+  s.cast = s.cast.slice(0, maxCast(s));
+  if (s.type === "custom" && !s.cast.length) s.cast = [{ role: "", name: "" }];
   if (from.bg === "photo" || BACKGROUNDS[s.type].some((b) => b.id === from.bg)) s.bg = from.bg;
   s.caption = text(from.caption, 30);
   if (has(POSITIONS, from.pos)) s.pos = from.pos;
@@ -133,13 +139,32 @@ export function sceneName(scenes, scene) {
 }
 
 /** 그 장면 화면에 이름표로 나올 사람들: [[역할, 이름], ...] (카메라맨·비운 기자 2·시민 2 는 빠진다). ids 로 고를 수 있다 */
-export function onScreen(scene, ids = null) {
-  if (scene.type === "custom") {
-    return (scene.cast || []).filter((c) => c.role.trim() || c.name.trim()).map((c) => [c.role.trim() || "출연", c.name.trim()]);
+/** 그 장면에서 더할 수 있는 등장인물 수(화면 이름표가 모두 4명까지) */
+export function maxCast(scene) {
+  return MAX_ONSCREEN - typeOf(scene).roles.filter((r) => !r.offscreen).length;
+}
+
+/** 그 장면 화면에 이름표로 나올 사람들: [[역할, 이름, "left"|"right"], ...] (카메라맨·비운 칸은 빠진다)
+ *  뉴스룸: 아나운서 왼쪽, 더한 사람은 오른쪽부터 번갈아. 기자 인터뷰: 기자 왼쪽·시민 오른쪽(더한 사람도 역할 이름으로), 그 밖은 사람이 적은 쪽.
+ *  직접 만든 장면: 적은 차례대로 왼쪽·오른쪽 번갈아 */
+export function onScreen(scene) {
+  const out = [], count = { left: 0, right: 0 };
+  const put = (role, name, side) => { out.push([role, name, side]); count[side] += 1; };
+  for (const r of typeOf(scene).roles) {
+    if (r.offscreen || (r.optional && !scene.people[r.id]?.trim())) continue;
+    put(r.label.replace(/ \d$/, ""), (scene.people[r.id] || "").trim(), r.id === "citizen" ? "right" : "left");
   }
-  return typeOf(scene).roles
-    .filter((r) => !r.offscreen && (!ids || ids.includes(r.id)) && (!r.optional || scene.people[r.id]?.trim()))
-    .map((r) => [r.label.replace(/ \d$/, ""), (scene.people[r.id] || "").trim()]);
+  for (const c of scene.cast || []) {
+    const role = c.role.trim(), name = c.name.trim();
+    if (!role && !name) continue;
+    let side;
+    if (scene.type === "custom") side = out.length % 2 ? "right" : "left";
+    else if (scene.type === "street" && /기자/.test(role)) side = "left";
+    else if (scene.type === "street" && /시민/.test(role)) side = "right";
+    else side = count.right <= count.left ? "right" : "left";
+    put(role || "출연", name, side);
+  }
+  return out;
 }
 
 /** 끝 화면 "함께한 사람들": 모든 장면의 이름을 역할별로 모아 겹치는 것을 뺀다. [[역할, "이름, 이름"], ...] */
@@ -153,7 +178,7 @@ export function credits(scenes) {
   };
   for (const s of scenes) {
     for (const r of typeOf(s).roles) if (!r.offscreen) add(r.label.replace(/ \d$/, ""), (s.people[r.id] || "").trim());
-    if (s.type === "custom") for (const c of s.cast || []) add(c.role.trim() || "출연", c.name.trim());
+    for (const c of s.cast || []) add(c.role.trim() || "출연", c.name.trim());
   }
   by.delete("카메라맨");
   for (const s of scenes) add("카메라맨", (s.people.camera || "").trim());

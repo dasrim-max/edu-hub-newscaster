@@ -3,7 +3,7 @@
 // 영상·사진·입력한 글은 서버에 올리지 않고 이 태블릿에만 둔다(공통 local 모듈). 입력한 글은 textContent·캔버스로만 쓴다.
 import { local } from "/shared/local.js";
 import { ask, openModal, emptyBox } from "/shared/dialog.js";
-import { APP_SLUG, SCENE_TYPES, BACKGROUNDS, MAX_CLIP_SEC, MAX_SCENES, MAX_CAST, onScreen, typeOf, newScene, sceneName, defaultState, cleanState, cleanFileName, baseName, qualityOf } from "./data.js";
+import { APP_SLUG, SCENE_TYPES, BACKGROUNDS, MAX_CLIP_SEC, MAX_SCENES, maxCast, onScreen, typeOf, newScene, sceneName, defaultState, cleanState, cleanFileName, baseName, qualityOf } from "./data.js";
 import { W, H, drawBackground, drawCover, drawDesk, drawTitleCard, loadPhotos } from "./art.js";
 import { drawStage } from "./stage.js";
 import { Camera, Cutout } from "./camera.js";
@@ -232,45 +232,38 @@ export async function startApp(ctx = {}) {
     nameInput.classList.add("nc-editor__name");
     head.append(nameInput);
 
-    // 왼쪽: 등장인물만
+    // 왼쪽: 등장인물만(모든 장면 같은 모양). 두 칸씩: 정해진 역할 → 더한 등장인물(역할 + 이름) → 카메라맨(맨 뒤)
     const people = el("div", "nc-editor__people");
-    // "등장인물" 제목 줄. 직접 만든 장면은 제목 바로 옆에 ＋(등장인물 추가) 단추
     const castHead = el("div", "nc-editor__k");
     castHead.append(el("span", null, "등장인물"));
     people.append(castHead);
-    for (const r of typeOf(s).roles) {
-      const hint = r.offscreen ? "끝 화면에만" : r.optional ? "없으면 비워요" : "이름";
-      people.append(field(r.label, textInput(s.people[r.id] || "", 20, hint, (v) => { s.people[r.id] = v; }, `${r.label} 이름`)));
+    const roles = typeOf(s).roles, camRole = roles.find((r) => r.offscreen);
+    for (const r of roles.filter((x) => !x.offscreen)) {
+      people.append(field(r.label, textInput(s.people[r.id] || "", 20, "이름", (v) => { s.people[r.id] = v; }, `${r.label} 이름`)));
     }
-    if (custom) {
-      // 등장인물: 역할 + 이름(최대 4명). 화면 이름표는 적은 차례대로 왼쪽·오른쪽에 번갈아
-      const cast = el("div", "nc-cast");
-      cast.setAttribute("role", "group"); cast.setAttribute("aria-label", "등장인물");
-      s.cast.forEach((c, k) => {
-        const row = el("div", "nc-cast__row");
-        const role = textInput(c.role, 10, "역할", (v) => { c.role = v; }, `등장인물 ${k + 1} 역할`);
-        const who = textInput(c.name, 20, "이름", (v) => { c.name = v; }, `등장인물 ${k + 1} 이름`);
-        const del = button("ss-btn nc-cast__del", "×", () => {
-          s.cast.splice(k, 1);
-          if (!s.cast.length) s.cast.push({ role: "", name: "" });
-          edited(); renderEditor();
-        });
-        del.setAttribute("aria-label", `등장인물 ${k + 1} 지우기`);
-        del.disabled = locked;
-        row.append(role, who, del);
-        cast.append(row);
+    s.cast.forEach((c, k) => {
+      const row = el("div", "nc-cast__row");
+      const role = textInput(c.role, 10, "역할", (v) => { c.role = v; }, `더한 등장인물 ${k + 1} 역할`);
+      const who = textInput(c.name, 20, "이름", (v) => { c.name = v; }, `더한 등장인물 ${k + 1} 이름`);
+      const del = button("ss-btn nc-cast__del", "×", () => {
+        s.cast.splice(k, 1);
+        if (custom && !s.cast.length) s.cast.push({ role: "", name: "" });   // 직접 만든 장면은 한 줄은 남긴다
+        edited(); renderEditor();
       });
-      if (s.cast.length < MAX_CAST) {
-        const add = button("nc-cast__add", "＋", () => { s.cast.push({ role: "", name: "" }); edited(); renderEditor(); box.querySelector(".nc-cast__row:last-of-type input")?.focus(); });
-        add.setAttribute("aria-label", `등장인물 추가 (${s.cast.length}/${MAX_CAST}명)`);
-        add.title = "등장인물 추가";
-        add.disabled = locked;
-        castHead.append(add);
-      }
-      people.append(cast);
-      // 카메라맨(끝 화면에만)은 다른 장면처럼 등장인물 맨 뒤 칸에
-      cast.append(people.querySelector(".nc-role"));
+      del.setAttribute("aria-label", `더한 등장인물 ${k + 1} 지우기`);
+      del.disabled = locked;
+      row.append(role, who, del);
+      people.append(row);
+    });
+    // 제목 옆 ＋: 등장인물 더하기(화면 이름표는 장면마다 4명까지)
+    if (s.cast.length < maxCast(s)) {
+      const add = button("nc-cast__add", "＋", () => { s.cast.push({ role: "", name: "" }); edited(); renderEditor(); box.querySelector(".nc-cast__row:last-of-type input")?.focus(); });
+      add.setAttribute("aria-label", `등장인물 더하기 (${s.cast.length}/${maxCast(s)}명 더함)`);
+      add.title = "등장인물 더하기";
+      add.disabled = locked;
+      castHead.append(add);
     }
+    if (camRole) people.append(field(camRole.label, textInput(s.people[camRole.id] || "", 20, "끝 화면에만", (v) => { s.people[camRole.id] = v; }, `${camRole.label} 이름`)));
 
     // 오른쪽: 배경 사용·미사용, 배경 고르기(+ 내 사진), 앵커 데스크
     const bg = el("div", "nc-editor__bg");

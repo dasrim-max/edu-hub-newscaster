@@ -45,18 +45,11 @@ export function drawStage(ctx, { scene, state, camera, cutout, myPhotos = {} }) 
     // 앵커 데스크(640~)·자막과 겹치지 않게 이름표를 위로. 두 명이면 위로 한 줄 더 쌓는다
     const desk = type === "studio" && !!set.desk;   // 앵커 데스크는 뉴스룸 장면만
     const tagY = desk || set.caption.trim() ? 548 : 610;
-    const stack = (list, side) => list.forEach(([role, name], i) => drawNameTag(ctx, role, name, side, tagY - i * 62));
-    const tags = (ids, side) => stack(onScreen(scene, ids), side);
     if (desk) drawDesk(ctx, set.bg);
-    if (type === "studio") tags(["anchor"], "left");
-    else if (type === "street") {
-      tags(["reporter", "reporter2"], "left");
-      tags(["citizen", "citizen2"], "right");
-    } else {
-      // 직접 만든 장면: 등장인물을 적은 차례대로 왼쪽·오른쪽에 번갈아
-      const all = onScreen(scene);
-      stack(all.filter((_, i) => i % 2 === 0), "left");
-      stack(all.filter((_, i) => i % 2 === 1), "right");
+    // 이름표 자리(왼쪽·오른쪽)는 data.js onScreen 이 정한다: 같은 쪽 사람은 위로 쌓는다
+    const all = onScreen(scene);
+    for (const side of ["left", "right"]) {
+      all.filter((p) => p[2] === side).forEach(([role, name], i) => drawNameTag(ctx, role, name, side, tagY - i * 62));
     }
     drawShowName(ctx, state.show);
   }
