@@ -3,7 +3,7 @@
 // 영상·사진·입력한 글은 서버에 올리지 않고 이 태블릿에만 둔다(공통 local 모듈). 입력한 글은 textContent·캔버스로만 쓴다.
 import { local } from "/shared/local.js";
 import { ask, openModal, emptyBox } from "/shared/dialog.js";
-import { APP_SLUG, SCENE_TYPES, BACKGROUNDS, MAX_CLIP_SEC, MAX_SCENES, typeOf, newScene, sceneName, defaultState, cleanState, cleanFileName, baseName, qualityOf } from "./data.js";
+import { APP_SLUG, SCENE_TYPES, BACKGROUNDS, MAX_CLIP_SEC, MAX_SCENES, MAX_CAST, onScreen, typeOf, newScene, sceneName, defaultState, cleanState, cleanFileName, baseName, qualityOf } from "./data.js";
 import { W, H, drawBackground, drawCover, drawDesk, drawTitleCard, loadPhotos } from "./art.js";
 import { drawStage } from "./stage.js";
 import { Camera, Cutout } from "./camera.js";
@@ -123,7 +123,7 @@ export async function startApp(ctx = {}) {
     if (!scene.useBg && bgId === scene.bg) { cx.fillStyle = "#3a3a3c"; cx.fillRect(0, 0, W, H); }
     else if (photo) drawCover(cx, photo);
     else drawBackground(cx, scene.type, bgId === "photo" ? "" : bgId);
-    if (scene.type === "studio" && scene.desk && (scene.useBg || bgId !== scene.bg)) drawDesk(cx, bgId === "photo" ? "blue" : bgId);
+    if (scene.desk && (scene.useBg || bgId !== scene.bg)) drawDesk(cx, bgId === "photo" ? "blue" : bgId);
     return c;
   }
 
@@ -137,7 +137,7 @@ export async function startApp(ctx = {}) {
       card.setAttribute("aria-current", String(s.id === sceneId));
       const c = clips[s.id];
       const sub = mode === "setup"
-        ? typeOf(s).roles.filter((r) => !r.offscreen && s.people[r.id]?.trim()).map((r) => `${r.label.replace(/ \d$/, "")} ${s.people[r.id].trim()}`).join(" · ") || "역할을 나눠요"
+        ? onScreen(s).filter(([, name]) => name).map(([role, name]) => `${role} ${name}`).join(" · ") || "역할을 나눠요"
         : c ? `${c.loaded ? "불러온 영상" : "찍었어요"} ${timeText(c.duration)}` : "안 찍음 · 빠져요";
       const shot = el("div", "nc-sb__shot");
       shot.append(sceneThumb(s, s.bg, 240), el("b", "nc-sb__no", String(i + 1)));
@@ -179,40 +179,98 @@ export async function startApp(ctx = {}) {
       const s = newScene(type);
       st.scenes.push(s); sceneId = s.id; final = null; save();
       renderBoard("setup"); renderEditor();
-      toast(`장면 ${st.scenes.length}을 넣었어요. 아래에서 장면 이름과 나오는 사람을 정해요.`);
+      toast(type === "custom" ? `장면 ${st.scenes.length}을 넣었어요. 아래에서 장면 이름과 등장인물을 적어요.` : `장면 ${st.scenes.length}을 넣었어요. 아래에서 장면 이름과 나오는 사람을 정해요.`);
     };
     const choices = el("div", "nc-addtype");
     for (const [type, t] of Object.entries(SCENE_TYPES)) {
       const b = button("nc-addtype__btn", null, () => pick(type));
-      b.append(sceneThumb(newScene(type, "tmp"), BACKGROUNDS[type][0].id, 240), el("b", null, t.label), el("small", null, t.roles.filter((r) => !r.offscreen).map((r) => r.label).join(" · ")));
+      const who = type === "custom" ? "장면 이름과 등장인물을 직접 적어요" : t.roles.filter((r) => !r.offscreen).map((r) => r.label).join(" · ");
+      b.append(sceneThumb(newScene(type, "tmp"), BACKGROUNDS[type][0].id, 240), el("b", null, type === "custom" ? "직접 만들기" : t.label), el("small", null, who));
       choices.append(b);
     }
     const m = openModal({ title: "어떤 장면을 넣을까요?", body: choices, large: true });
   }
 
-  /** 고른 장면의 이름·역할 분담·순서 옮기기·지우기 */
+  /** 고른 장면 고치기: 머리 줄(순서 옮기기·지우기) + 왼쪽 이름·역할(등장인물) + 오른쪽 배경 설정 */
   function renderEditor() {
     const s = cur(), box = $("[data-nc-editor]"), n = noOf(s.id), locked = busy();
     const head = el("div", "nc-editor__head");
     head.append(el("h2", "nc-sub", `장면 ${n} · ${typeOf(s).label}`));
-    const name = el("input", "ss-input ss-input--lg");
-    name.maxLength = 16; name.autocomplete = "off"; name.value = s.name; name.placeholder = sceneName(st.scenes, { ...s, name: "" });
-    name.oninput = () => { s.name = name.value; final = null; save(); renderBoard("setup"); };
-    const nameField = el("label", "nc-field");
-    nameField.append(el("span", "ss-label", "장면 이름"), name);
-    const roles = el("div", "nc-editor__roles");
-    roles.append(nameField);
-    for (const r of typeOf(s).roles) {
-      const f = el("label", "nc-field"), lab = el("span", "ss-label", r.label);
-      if (r.offscreen) lab.append(el("small", "nc-note", " 끝 화면에만 나와요"));
-      else if (r.optional) lab.append(el("small", "nc-note", " 없으면 비워 둬요"));
-      const input = el("input", "ss-input ss-input--lg");
-      input.maxLength = 20; input.autocomplete = "off"; input.value = s.people[r.id] || "";
-      input.placeholder = r.optional && !r.offscreen ? "비우면 안 나와요" : `${r.label} 이름`;
-      input.oninput = () => { s.people[r.id] = input.value; final = null; save(); renderBoard("setup"); };
+    const edited = () => { final = null; save(); renderBoard("setup"); };
+    const field = (label, input, note) => {
+      const f = el("label", "nc-field"), lab = el("span", "ss-label", label);
+      if (note) lab.append(el("small", "nc-note", ` ${note}`));
       f.append(lab, input);
-      roles.append(f);
+      return f;
+    };
+    const textInput = (value, max, placeholder, onInput, ariaLabel) => {
+      const i = el("input", "ss-input ss-input--lg");
+      i.maxLength = max; i.autocomplete = "off"; i.value = value; i.placeholder = placeholder;
+      if (ariaLabel) i.setAttribute("aria-label", ariaLabel);
+      i.oninput = () => { onInput(i.value); edited(); };
+      return i;
+    };
+
+    // 왼쪽: 장면 이름 + 역할(뉴스룸·기자 인터뷰) 또는 등장인물(직접 만든 장면)
+    const people = el("div", "nc-editor__people");
+    const custom = s.type === "custom";
+    people.append(field("장면 이름", textInput(s.name, 16, custom ? "예: 날씨 예보" : sceneName(st.scenes, { ...s, name: "" }), (v) => { s.name = v; })));
+    for (const r of typeOf(s).roles) {
+      const note = r.offscreen ? "끝 화면에만 나와요" : r.optional ? "없으면 비워 둬요" : "";
+      people.append(field(r.label, textInput(s.people[r.id] || "", 20, r.optional && !r.offscreen ? "비우면 안 나와요" : `${r.label} 이름`, (v) => { s.people[r.id] = v; }), note));
     }
+    if (custom) {
+      // 등장인물: 역할 + 이름(최대 4명). 화면 이름표는 적은 차례대로 왼쪽·오른쪽에 번갈아
+      const cast = el("div", "nc-cast");
+      cast.setAttribute("role", "group"); cast.setAttribute("aria-label", "등장인물");
+      s.cast.forEach((c, k) => {
+        const row = el("div", "nc-cast__row");
+        const role = textInput(c.role, 10, "역할(예: 기상캐스터)", (v) => { c.role = v; }, `등장인물 ${k + 1} 역할`);
+        const who = textInput(c.name, 20, "이름", (v) => { c.name = v; }, `등장인물 ${k + 1} 이름`);
+        const del = button("ss-btn nc-cast__del", "×", () => {
+          s.cast.splice(k, 1);
+          if (!s.cast.length) s.cast.push({ role: "", name: "" });
+          edited(); renderEditor();
+        });
+        del.setAttribute("aria-label", `등장인물 ${k + 1} 지우기`);
+        del.disabled = locked;
+        row.append(role, who, del);
+        cast.append(row);
+      });
+      if (s.cast.length < MAX_CAST) {
+        const add = button("ss-btn nc-cast__add", "＋ 등장인물", () => { s.cast.push({ role: "", name: "" }); edited(); renderEditor(); box.querySelector(".nc-cast__row:last-of-type input")?.focus(); });
+        add.disabled = locked;
+        cast.append(add);
+      }
+      people.append(cast);
+    }
+
+    // 오른쪽: 배경 사용·미사용, 배경 고르기(+ 내 사진), 앵커 데스크
+    const bg = el("div", "nc-editor__bg");
+    const pair = (label, value, onPick, labels = ["사용", "미사용"]) => {
+      const row = el("div", "nc-set"), opts = el("div", "nc-mini");
+      opts.setAttribute("role", "group"); opts.setAttribute("aria-label", label);
+      [true, false].forEach((v, k) => {
+        const b = button("nc-chip", labels[k], () => onPick(v));
+        b.setAttribute("aria-pressed", String(value === v));
+        b.disabled = locked;
+        opts.append(b);
+      });
+      row.append(el("span", "nc-set__k", label), opts);
+      return row;
+    };
+    // 배경·데스크 고르기는 한 줄에(한 화면에 들어가게)
+    const top = el("div", "nc-editor__bgrow");
+    top.append(pair("배경", s.useBg, (v) => { s.useBg = v; sceneChanged(); }));
+    if (s.useBg) top.append(pair("데스크", !!s.desk, (v) => { s.desk = v; sceneChanged(); }));
+    bg.append(top);
+    if (s.useBg) {
+      const cards = el("div", "nc-cards");
+      cards.setAttribute("role", "group"); cards.setAttribute("aria-label", "배경 고르기");
+      cards.append(...bgCards());
+      bg.append(cards);
+    } else bg.append(el("p", "nc-note", "배경 없이 카메라 화면 그대로 찍어요. 자막은 적으면 나와요."));
+
     const i = n - 1;
     const back = button("ss-btn", "◀ 앞으로", () => moveScene(-1)), fwd = button("ss-btn", "뒤로 ▶", () => moveScene(1));
     back.disabled = locked || i === 0; fwd.disabled = locked || i === st.scenes.length - 1;
@@ -222,7 +280,14 @@ export async function startApp(ctx = {}) {
     const acts = el("div", "nc-editor__acts");
     acts.append(back, fwd, del);
     head.append(acts);
-    box.replaceChildren(head, roles);
+    const body = el("div", `nc-editor__grid${custom ? " is-custom" : ""}`);
+    body.append(people, bg);
+    box.replaceChildren(head, body);
+  }
+  /** 방송 설정에서 장면의 배경을 바꾼 뒤: 스토리보드·편집 칸·촬영 화면을 다시 그린다 */
+  function sceneChanged() {
+    final = null; save();
+    renderBoard("setup"); renderEditor(); paintShoot();
   }
   function moveScene(d) {
     const ids = st.scenes.map((s) => s.id), i = ids.indexOf(sceneId), j = i + d;
@@ -264,8 +329,8 @@ export async function startApp(ctx = {}) {
     cutout.load().then(paintShoot);
     paintShoot();
   }
-  // 인터뷰(두 사람 이상)와 '그대로 녹화'는 16:9, 아나운서 한 명을 배경에 세울 때는 4:3(머리가 덜 잘림)
-  const wantWide = () => cur().type === "street" || !cur().useBg;
+  // 뉴스룸(아나운서 한 명)을 배경에 세울 때만 4:3(머리가 덜 잘림), 인터뷰·직접 만든 장면(여러 명)·'그대로 녹화'는 16:9
+  const wantWide = () => cur().type !== "studio" || !cur().useBg;
 
   async function openCamera() {
     if (opening) return;
@@ -299,8 +364,6 @@ export async function startApp(ctx = {}) {
     if (camera.stream && camera.wide !== wantWide()) openCamera();
   }
   $("[data-nc-cam-retry]").onclick = openCamera;
-  $$("[data-nc-usebg]").forEach((b) => { b.onclick = () => { cur().useBg = b.dataset.ncUsebg === "on"; changed(); }; });
-  $$("[data-nc-desk]").forEach((b) => { b.onclick = () => { cur().desk = b.dataset.ncDesk === "on"; final = null; save(); paintShoot(); }; });
   $$("[data-nc-facing]").forEach((b) => {
     b.onclick = () => {
       if (st.facing === b.dataset.ncFacing && camera.stream) return;
@@ -345,13 +408,13 @@ export async function startApp(ctx = {}) {
   const capInput = $("[data-nc-caption]");
   capInput.oninput = () => { cur().caption = capInput.value; final = null; save(); };
 
-  // 배경 고르기 칸: 기본 3가지 + 내 사진(고른 뒤에만)
+  // 배경 고르기 칸(방송 설정의 장면 편집): 기본 사진 + 내 사진(고른 뒤에만) + "＋ 내 사진"
   function bgCards() {
-    const s = cur(), locked = !!(recorder || counting);
+    const s = cur(), locked = busy();
     const list = BACKGROUNDS[s.type].map((bg) => ({ id: bg.id, label: bg.label }));
     if (myPhotos[s.id]) list.push({ id: "photo", label: "내 사진" });
     return list.map((bg) => {
-      const b = button("nc-card", null, () => { cur().bg = bg.id; changed(); });
+      const b = button("nc-card", null, () => { cur().bg = bg.id; sceneChanged(); });
       b.append(sceneThumb({ ...s, useBg: true }, bg.id), el("span", null, bg.label));
       b.disabled = locked;
       b.setAttribute("aria-pressed", String(bg.id === s.bg));
@@ -371,7 +434,7 @@ export async function startApp(ctx = {}) {
       myPhotos[s.id] = await loadImage(small);
       await store.blobs.put(`photo:${s.id}`, small);
       s.bg = "photo"; s.useBg = true;
-      changed();
+      sceneChanged();
       toast("사진을 배경으로 넣었어요.");
     } catch { toast("사진을 열지 못했어요. 다른 사진을 골라 주세요."); }
   }
@@ -386,24 +449,16 @@ export async function startApp(ctx = {}) {
       return b;
     }));
     $("[data-nc-hint]").textContent = typeOf(set).hint;
-    $$("[data-nc-usebg]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String((b.dataset.ncUsebg === "on") === set.useBg)); });
     $$("[data-nc-facing]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String(b.dataset.ncFacing === st.facing)); });
     $$("[data-nc-quality]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String(b.dataset.ncQuality === st.quality)); });
     $("[data-nc-quality-note]").hidden = st.quality !== "high";
     $$("[data-nc-pos]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ncPos === set.pos)));
     $$("[data-nc-size]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.ncSize === set.size)));
     $$("[data-nc-lookset]").forEach((r) => { r.hidden = !set.useBg; });   // 서 있는 곳·크기는 배경 사용일 때만
-    // 앵커 데스크: 뉴스룸 장면에서 배경 사용일 때만
-    $("[data-nc-deskset]").hidden = !(set.type === "studio" && set.useBg);
-    $$("[data-nc-desk]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String((b.dataset.ncDesk === "on") === !!set.desk)); });
-    // 배경 고르기 칸은 바뀐 것이 있을 때만 다시 그린다
-    const bgBox = $("[data-nc-bgs]"), key = [set.id, set.bg, set.desk, !!myPhotos[set.id], myPhotos[set.id]?.src, locked].join("|");
-    if (bgBox.dataset.key !== key) { bgBox.replaceChildren(...bgCards()); bgBox.dataset.key = key; }
-    $("[data-nc-bgset]").hidden = !set.useBg;
     if (document.activeElement !== capInput) capInput.value = set.caption;
     const state = $("[data-nc-cut-state]");
     state.hidden = !(set.useBg && (cutout.state === "loading" || cutout.state === "error"));
-    state.textContent = cutout.state === "loading" ? "배경 준비 중…" : "배경을 준비하지 못했어요. 인터넷을 확인하거나 '배경 미사용'으로 찍어요.";
+    state.textContent = cutout.state === "loading" ? "배경 준비 중…" : "배경을 준비하지 못했어요. 인터넷을 확인하거나, 방송 설정에서 이 장면의 배경을 '미사용'으로 바꿔 찍어요.";
     const rec = $("[data-nc-record]");
     // 배경 사용인데 아직 준비가 안 됐으면 녹화를 막는다(배경 없는 영상이 찍히지 않게)
     rec.disabled = !recorder && !counting && !(canRecord() && camera.ready && (!set.useBg || cutout.state === "ready"));

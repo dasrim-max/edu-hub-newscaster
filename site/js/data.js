@@ -3,6 +3,7 @@
 export const APP_SLUG = "newscaster";
 export const MAX_CLIP_SEC = 120;
 export const MAX_SCENES = 6;
+export const MAX_CAST = 4;   // 직접 만든 장면의 등장인물 수
 
 /** 장면 종류. roles: 그 종류의 장면에서 정하는 역할(optional 은 비우면 쓰지 않는다) */
 export const SCENE_TYPES = {
@@ -20,6 +21,12 @@ export const SCENE_TYPES = {
       { id: "camera", label: "카메라맨", optional: true, offscreen: true },
     ],
   },
+  // 직접 만든 장면: 장면 이름(예: 날씨 예보, 스포츠)과 등장인물(역할 + 이름, cast)을 학생이 적는다
+  custom: {
+    label: "직접 만든 장면",
+    hint: "등장인물이 정한 자리에 서요. 여러 명이면 태블릿을 가로로 들어요.",
+    roles: [{ id: "camera", label: "카메라맨", optional: true, offscreen: true }],
+  },
 };
 export const typeOf = (scene) => SCENE_TYPES[scene?.type] || SCENE_TYPES.studio;
 
@@ -28,6 +35,7 @@ export const BACKGROUNDS = {
   studio: [{ id: "gold", label: "골드 뉴스룸" }, { id: "blue", label: "블루 뉴스룸" }, { id: "neon", label: "네온 뉴스룸" }],
   street: [{ id: "school", label: "학교" }, { id: "road", label: "거리" }, { id: "park", label: "공원" }],
 };
+BACKGROUNDS.custom = [...BACKGROUNDS.studio, ...BACKGROUNDS.street];   // 직접 만든 장면은 6가지 모두에서 고른다
 
 /** 화질(기상캐스터 스튜디오와 같음): 촬영 화면·장면 녹화 크기, 카메라 해상도, 녹화 비트레이트가 함께 바뀐다.
  *  clip = 장면 녹화 비트레이트, out = 완성 영상(합치기) 비트레이트, mbPerMin = 완성 영상 1분 크기(대략) */
@@ -54,7 +62,8 @@ export function newScene(type = "studio", id = newSceneId()) {
     id, type: t, name: "",
     people: Object.fromEntries(SCENE_TYPES[t].roles.map((r) => [r.id, ""])),
     useBg: true, bg: BACKGROUNDS[t][0].id, caption: "", pos: "center", size: "md",
-    ...(t === "studio" ? { desk: true } : {}),
+    desk: t === "studio",   // 앵커 데스크: 처음에는 뉴스룸만 켜짐(어느 장면이든 켤 수 있다)
+    ...(t === "custom" ? { cast: [{ role: "", name: "" }] } : {}),
   };
 }
 
@@ -73,7 +82,11 @@ function cleanScene(from, fallbackId) {
   s.name = text(from.name, 16);
   for (const r of SCENE_TYPES[s.type].roles) s.people[r.id] = text(from.people?.[r.id], 20);
   s.useBg = from.useBg !== false;
-  if ("desk" in s) s.desk = from.desk !== false;
+  if (typeof from.desk === "boolean") s.desk = from.desk;
+  if (s.type === "custom" && Array.isArray(from.cast)) {
+    s.cast = from.cast.slice(0, MAX_CAST).map((c) => ({ role: text(c?.role, 10), name: text(c?.name, 20) }));
+    if (!s.cast.length) s.cast = [{ role: "", name: "" }];
+  }
   if (from.bg === "photo" || BACKGROUNDS[s.type].some((b) => b.id === from.bg)) s.bg = from.bg;
   s.caption = text(from.caption, 30);
   if (has(POSITIONS, from.pos)) s.pos = from.pos;
@@ -101,15 +114,22 @@ export function cleanState(saved) {
   return st;
 }
 
-/** 장면 이름: 적은 이름, 없으면 "뉴스룸 2"처럼 같은 종류 안의 차례로 */
+/** 장면 이름: 적은 이름, 없으면 "뉴스룸 2"처럼 같은 종류 안의 차례로(직접 만든 장면은 "새 장면") */
 export function sceneName(scenes, scene) {
   if (scene.name.trim()) return scene.name.trim();
+  if (scene.type === "custom") {
+    const same = scenes.filter((x) => x.type === "custom" && !x.name.trim());
+    return same.length > 1 ? `새 장면 ${same.findIndex((x) => x.id === scene.id) + 1}` : "새 장면";
+  }
   const same = scenes.filter((s) => s.type === scene.type);
   return same.length > 1 ? `${typeOf(scene).label} ${same.findIndex((s) => s.id === scene.id) + 1}` : typeOf(scene).label;
 }
 
 /** 그 장면 화면에 이름표로 나올 사람들: [[역할, 이름], ...] (카메라맨·비운 기자 2·시민 2 는 빠진다). ids 로 고를 수 있다 */
 export function onScreen(scene, ids = null) {
+  if (scene.type === "custom") {
+    return (scene.cast || []).filter((c) => c.role.trim() || c.name.trim()).map((c) => [c.role.trim() || "출연", c.name.trim()]);
+  }
   return typeOf(scene).roles
     .filter((r) => !r.offscreen && (!ids || ids.includes(r.id)) && (!r.optional || scene.people[r.id]?.trim()))
     .map((r) => [r.label.replace(/ \d$/, ""), (scene.people[r.id] || "").trim()]);
@@ -117,14 +137,20 @@ export function onScreen(scene, ids = null) {
 
 /** 끝 화면 "함께한 사람들": 모든 장면의 이름을 역할별로 모아 겹치는 것을 뺀다. [[역할, "이름, 이름"], ...] */
 export function credits(scenes) {
-  const order = ["아나운서", "기자", "시민", "카메라맨"], by = new Map(order.map((k) => [k, []]));
+  // 아나운서·기자·시민 다음에 직접 만든 장면의 역할(적은 차례대로), 카메라맨은 맨 끝
+  const by = new Map(["아나운서", "기자", "시민"].map((k) => [k, []]));
+  const add = (role, name) => {
+    if (!name) return;
+    if (!by.has(role)) by.set(role, []);
+    if (!by.get(role).includes(name)) by.get(role).push(name);
+  };
   for (const s of scenes) {
-    for (const r of typeOf(s).roles) {
-      const name = (s.people[r.id] || "").trim(), role = r.label.replace(/ \d$/, "");
-      if (name && !by.get(role).includes(name)) by.get(role).push(name);
-    }
+    for (const r of typeOf(s).roles) if (!r.offscreen) add(r.label.replace(/ \d$/, ""), (s.people[r.id] || "").trim());
+    if (s.type === "custom") for (const c of s.cast || []) add(c.role.trim() || "출연", c.name.trim());
   }
-  return order.filter((k) => by.get(k).length).map((k) => [k, by.get(k).join(", ")]);
+  by.delete("카메라맨");
+  for (const s of scenes) add("카메라맨", (s.people.camera || "").trim());
+  return [...by].filter(([, names]) => names.length).map(([k, names]) => [k, names.join(", ")]).slice(0, 7);
 }
 
 /** 파일 이름에 쓸 수 없는 글자를 뺀다 */

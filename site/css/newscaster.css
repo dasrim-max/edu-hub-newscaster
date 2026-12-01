@@ -175,3 +175,23 @@
 .nc-scene b, .nc-scene small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nc-scene small { flex: none; }
 .nc-frame__empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--as-card); }
+
+/* 장면 편집(방송 설정): 왼쪽 이름·역할(세 칸씩), 오른쪽 배경 설정 */
+.nc-editor__grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.nc-editor__people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; align-content: start; }
+.nc-editor__bg { display: grid; gap: 8px; align-content: start; }
+.nc-editor__bg .nc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.nc-editor__grid.is-custom .nc-editor__bg .nc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 직접 만든 장면의 등장인물: 역할 + 이름 + 지우기, 두 줄씩 */
+.nc-cast { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
+.nc-cast__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 52px; gap: 6px; }
+.nc .nc-cast__del { padding: 0; min-width: 52px; }
+.nc-cast__add { justify-self: start; }
+@media (max-width: 900px), (orientation: portrait) {
+  .nc-editor__grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 720px) {
+  .nc-editor__people, .nc-cast { grid-template-columns: minmax(0, 1fr); }
+}
+.nc-editor__bgrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.nc-editor__bgrow .nc-set { grid-template-columns: auto minmax(0, 1fr); }

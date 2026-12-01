@@ -78,10 +78,13 @@ export function loadPhotos() {
 }
 /** 장면의 기본 배경 사진. 모르는 id 면 그 장면의 첫 사진 */
 export function drawBackground(ctx, scene, id) {
-  const list = Object.hasOwn(PHOTOS, scene) ? PHOTOS[scene] : PHOTOS.studio, key = Object.hasOwn(list, String(id)) ? id : Object.keys(list)[0];
-  const img = loaded[`${Object.hasOwn(PHOTOS, scene) ? scene : "studio"}:${key}`];
+  // 그 종류의 사진에서 찾고, 없으면 다른 종류에서(직접 만든 장면은 6가지 모두 쓴다), 그래도 없으면 그 종류의 첫 사진
+  const home = Object.hasOwn(PHOTOS, scene) ? scene : "studio";
+  const from = [home, ...Object.keys(PHOTOS)].find((k) => Object.hasOwn(PHOTOS[k], String(id))) || home;
+  const key = Object.hasOwn(PHOTOS[from], String(id)) ? id : Object.keys(PHOTOS[from])[0];
+  const img = loaded[`${from}:${key}`];
   if (!img) { rect(ctx, "#9aa3ad", 0, 0, W, H); return; }
-  const [sx, sy, sw, sh] = list[key].crop;
+  const [sx, sy, sw, sh] = PHOTOS[from][key].crop;
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
 }
 
@@ -91,9 +94,9 @@ export function drawCaption(ctx, type, caption) {   // type: 장면 종류("stud
   const str = String(caption || "").trim();
   if (!str) return;
   ctx.save();
-  rect(ctx, type === "studio" ? "rgba(0,113,227,.94)" : "rgba(214,32,60,.94)", 80, 610, 180, 74);
+  rect(ctx, type === "street" ? "rgba(214,32,60,.94)" : "rgba(0,113,227,.94)", 80, 610, 180, 74);
   rect(ctx, "rgba(255,255,255,.93)", 260, 610, 940, 74);
-  ctx.fillStyle = "#fff"; fit(ctx, type === "studio" ? "뉴스" : "현장", 170, 649, 150, 38, 900, "center");
+  ctx.fillStyle = "#fff"; fit(ctx, type === "street" ? "현장" : "뉴스", 170, 649, 150, 38, 900, "center");
   ctx.fillStyle = "#111"; fit(ctx, str, 286, 649, 890, 42, 800);
   ctx.restore();
 }
@@ -141,10 +144,10 @@ export function drawEndCard(ctx, state) {
   card(ctx);
   fit(ctx, "함께한 사람들", W / 2, 130, 900, 58, 900, "center");
   // 모든 장면의 이름을 역할별로 모아서(같은 이름은 한 번만): 아나운서·기자·시민·카메라맨
-  credits(state.scenes)
-    .forEach(([role, name], i) => {
-      ctx.fillStyle = "#9fc4ff"; fit(ctx, role, W / 2 - 30, 228 + i * 62, 300, 32, 700, "right");
-      ctx.fillStyle = "#fff"; fit(ctx, name, W / 2 + 30, 228 + i * 62, 560, 36, 800);
+  const list = credits(state.scenes), gap = Math.min(62, 360 / Math.max(1, list.length));   // 줄이 많으면 촘촘하게
+  list.forEach(([role, name], i) => {
+      ctx.fillStyle = "#9fc4ff"; fit(ctx, role, W / 2 - 30, 228 + i * gap, 300, 32, 700, "right");
+      ctx.fillStyle = "#fff"; fit(ctx, name, W / 2 + 30, 228 + i * gap, 560, 36, 800);
     });
   ctx.fillStyle = "#cfe0ff"; fit(ctx, "시청해 주셔서 고맙습니다", W / 2, 626, 900, 36, 700, "center");
 }
