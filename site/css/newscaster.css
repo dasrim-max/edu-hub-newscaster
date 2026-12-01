@@ -228,3 +228,10 @@
 /* 장면 편집 머리 줄: 좁으면 줄을 바꿔 지우기 단추가 화면 밖으로 나가지 않게 */
 .nc-editor__head { flex-wrap: wrap; row-gap: 8px; }
 .nc .nc-editor__name { flex: 1 1 220px; }
+/* 등장인물 제목 줄: 제목 + 바로 옆 ＋(추가) 동그란 단추(누르는 곳 52px) */
+.nc-editor__k { display: flex; align-items: center; gap: 10px; }
+.nc-cast__add { width: 52px; height: 52px; display: grid; place-items: center; padding: 0; cursor: pointer; flex: none;
+  border: 0; border-radius: 50%; background: var(--as-acc); color: var(--as-on-acc); font: 700 28px/1 var(--as-fh); touch-action: manipulation; }
+.nc-cast__add:disabled { opacity: .5; cursor: not-allowed; }
+.nc-cast__add:focus-visible { outline: 3px solid var(--as-acc); outline-offset: 2px; }
+.nc-editor__k .nc-role--head { margin-left: auto; flex: 0 1 300px; font: inherit; }

@@ -228,7 +228,10 @@ export async function startApp(ctx = {}) {
 
     // 왼쪽: 등장인물만
     const people = el("div", "nc-editor__people");
-    people.append(el("span", "nc-editor__k", "등장인물"));
+    // "등장인물" 제목 줄. 직접 만든 장면은 제목 바로 옆에 ＋(등장인물 추가) 단추
+    const castHead = el("div", "nc-editor__k");
+    castHead.append(el("span", null, "등장인물"));
+    people.append(castHead);
     for (const r of typeOf(s).roles) {
       const hint = r.offscreen ? "끝 화면에만" : r.optional ? "없으면 비워요" : "이름";
       people.append(field(r.label, textInput(s.people[r.id] || "", 20, hint, (v) => { s.people[r.id] = v; }, `${r.label} 이름`)));
@@ -252,12 +255,17 @@ export async function startApp(ctx = {}) {
         cast.append(row);
       });
       if (s.cast.length < MAX_CAST) {
-        const add = button("ss-btn nc-cast__add", "＋ 등장인물", () => { s.cast.push({ role: "", name: "" }); edited(); renderEditor(); box.querySelector(".nc-cast__row:last-of-type input")?.focus(); });
+        const add = button("nc-cast__add", "＋", () => { s.cast.push({ role: "", name: "" }); edited(); renderEditor(); box.querySelector(".nc-cast__row:last-of-type input")?.focus(); });
+        add.setAttribute("aria-label", `등장인물 추가 (${s.cast.length}/${MAX_CAST}명)`);
+        add.title = "등장인물 추가";
         add.disabled = locked;
-        cast.append(add);
+        castHead.append(add);
       }
       people.append(cast);
-      people.append(people.querySelector(".nc-role"));   // 카메라맨은 등장인물 뒤로
+      // 카메라맨(끝 화면에만)은 "등장인물 ＋" 제목 줄 오른쪽에(한 줄 아끼기)
+      const cam = people.querySelector(".nc-role");
+      cam.classList.add("nc-role--head");
+      castHead.append(cam);
     }
 
     // 오른쪽: 배경 사용·미사용, 배경 고르기(+ 내 사진), 앵커 데스크
