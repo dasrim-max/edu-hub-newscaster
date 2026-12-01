@@ -62,7 +62,7 @@ export function newScene(type = "studio", id = newSceneId()) {
     id, type: t, name: "",
     people: Object.fromEntries(SCENE_TYPES[t].roles.map((r) => [r.id, ""])),
     useBg: true, bg: BACKGROUNDS[t][0].id, caption: "", pos: "center", size: "md",
-    desk: t === "studio",   // 앵커 데스크: 처음에는 뉴스룸만 켜짐(어느 장면이든 켤 수 있다)
+    desk: t === "studio",   // 앵커 데스크(뉴스룸 장면만 쓴다)
     ...(t === "custom" ? { cast: [{ role: "", name: "" }] } : {}),
   };
 }
@@ -82,7 +82,7 @@ function cleanScene(from, fallbackId) {
   s.name = text(from.name, 16);
   for (const r of SCENE_TYPES[s.type].roles) s.people[r.id] = text(from.people?.[r.id], 20);
   s.useBg = from.useBg !== false;
-  if (typeof from.desk === "boolean") s.desk = from.desk;
+  if (s.type === "studio" && typeof from.desk === "boolean") s.desk = from.desk;
   if (s.type === "custom" && Array.isArray(from.cast)) {
     s.cast = from.cast.slice(0, MAX_CAST).map((c) => ({ role: text(c?.role, 10), name: text(c?.name, 20) }));
     if (!s.cast.length) s.cast = [{ role: "", name: "" }];

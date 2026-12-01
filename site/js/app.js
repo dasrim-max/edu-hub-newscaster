@@ -123,7 +123,7 @@ export async function startApp(ctx = {}) {
     if (!scene.useBg && bgId === scene.bg) { cx.fillStyle = "#3a3a3c"; cx.fillRect(0, 0, W, H); }
     else if (photo) drawCover(cx, photo);
     else drawBackground(cx, scene.type, bgId === "photo" ? "" : bgId);
-    if (scene.desk && (scene.useBg || bgId !== scene.bg)) drawDesk(cx, bgId === "photo" ? "blue" : bgId);
+    if (scene.type === "studio" && scene.desk && (scene.useBg || bgId !== scene.bg)) drawDesk(cx, bgId === "photo" ? "blue" : bgId);
     return c;
   }
 
@@ -262,7 +262,7 @@ export async function startApp(ctx = {}) {
     // 배경·데스크 고르기는 한 줄에(한 화면에 들어가게)
     const top = el("div", "nc-editor__bgrow");
     top.append(pair("배경", s.useBg, (v) => { s.useBg = v; sceneChanged(); }));
-    if (s.useBg) top.append(pair("데스크", !!s.desk, (v) => { s.desk = v; sceneChanged(); }));
+    if (s.useBg && s.type === "studio") top.append(pair("데스크", !!s.desk, (v) => { s.desk = v; sceneChanged(); }));   // 앵커 데스크는 뉴스룸만
     bg.append(top);
     if (s.useBg) {
       const cards = el("div", "nc-cards");

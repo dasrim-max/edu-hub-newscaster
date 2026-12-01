@@ -181,7 +181,7 @@
 .nc-editor__people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; align-content: start; }
 .nc-editor__bg { display: grid; gap: 8px; align-content: start; }
 .nc-editor__bg .nc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.nc-editor__grid.is-custom .nc-editor__bg .nc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.nc-editor__grid.is-custom .nc-editor__bg .nc-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* 직접 만든 장면은 사진 6장 + 내 사진: 다섯 칸씩 */
 /* 직접 만든 장면의 등장인물: 역할 + 이름 + 지우기, 두 줄씩 */
 .nc-cast { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
 .nc-cast__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 52px; gap: 6px; }
@@ -195,3 +195,6 @@
 }
 .nc-editor__bgrow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
 .nc-editor__bgrow .nc-set { grid-template-columns: auto minmax(0, 1fr); }
+.nc-card > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* 배경 이름이 두 줄로 늘어나지 않게 */
+.nc-editor { gap: 8px; }
+.nc-editor__people, .nc-cast { row-gap: 8px; }

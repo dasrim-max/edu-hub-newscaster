@@ -71,9 +71,12 @@ const loaded = {};
 /** 배경 사진 6장을 불러 둔다. 못 불러온 사진은 회색으로 그린다(앱은 계속 열린다) */
 export function loadPhotos() {
   return Promise.all(Object.entries(PHOTOS).flatMap(([scene, list]) => Object.entries(list).map(async ([id, p]) => {
-    const img = new Image();
+    const img = new Image(), key = `${scene}:${id}`;
+    img.onload = () => { loaded[key] = img; };   // 늦게 도착해도 그때부터 쓴다
     img.src = p.src;
-    try { await img.decode(); loaded[`${scene}:${id}`] = img; } catch { console.warn("사진을 불러오지 못했어요:", p.src); }
+    // 사진 하나가 오래 걸려도 앱이 "불러오는 중"에 멈추지 않게 5초까지만 기다린다(그동안은 회색)
+    const late = new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 5000));
+    try { await Promise.race([img.decode(), late]); loaded[key] = img; } catch { console.warn("사진을 아직 불러오지 못했어요:", p.src); }
   })));
 }
 /** 장면의 기본 배경 사진. 모르는 id 면 그 장면의 첫 사진 */
