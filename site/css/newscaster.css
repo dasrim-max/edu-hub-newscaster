@@ -255,3 +255,8 @@
 .nc-cast__row { display: grid; grid-template-columns: 100px 100px 52px; gap: 6px; }
 /* 좌우 같은 너비: 왼쪽에 더한 등장인물 줄이 두 개씩 들어가게(배경 카드는 오른쪽에서 7칸) */
 .nc-editor__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+/* 장면 추가 창: 세 가지를 가로 한 줄로, 직접 만들기는 사진 자리에 ＋ 만 */
+.nc-addtype { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.nc-addtype__plus { display: grid; place-items: center; aspect-ratio: 16 / 9; border: 2px dashed var(--as-bd); border-radius: 6px;
+  color: var(--as-acc); font: 700 56px/1 var(--as-fh); }
+@media (max-width: 720px) { .nc-addtype { grid-template-columns: minmax(0, 1fr); } }

@@ -199,10 +199,13 @@ export async function startApp(ctx = {}) {
     for (const [type, t] of Object.entries(SCENE_TYPES)) {
       const b = button("nc-addtype__btn", null, () => pick(type));
       const who = type === "custom" ? "장면 이름과 등장인물을 직접 적어요" : t.roles.filter((r) => !r.offscreen).map((r) => r.label).join(" · ");
-      b.append(sceneThumb(newScene(type, "tmp"), BACKGROUNDS[type][0].id, 240), el("b", null, type === "custom" ? "직접 만들기" : t.label), el("small", null, who));
+      // 직접 만들기는 사진 대신 같은 크기 칸 가운데에 ＋ 만
+      const shot = type === "custom" ? el("span", "nc-addtype__plus", "＋") : sceneThumb(newScene(type, "tmp"), BACKGROUNDS[type][0].id, 240);
+      if (type === "custom") shot.setAttribute("aria-hidden", "true");
+      b.append(shot, el("b", null, type === "custom" ? "직접 만들기" : t.label), el("small", null, who));
       choices.append(b);
     }
-    const m = openModal({ title: "어떤 장면을 넣을까요?", body: choices, large: true });
+    const m = openModal({ title: "어떤 장면을 넣을까요?", body: choices, large: true, wide: true });   // 세 가지를 가로 한 줄로
   }
 
   /** 고른 장면 고치기(모든 장면 같은 모양): 머리 줄 = "장면 N" + 장면 이름 칸 + 순서 옮기기·지우기,
