@@ -44,6 +44,14 @@ export const BACKGROUNDS = {
 };
 BACKGROUNDS.custom = BACKGROUNDS.street;
 
+/** 직접 만들기에서 고르는 미리 정한 장면: 배경 id → 미리 넣어 둘 등장인물 역할(역할 칸에 다 보이게 4글자까지. 이름은 학생이 적고, 역할도 고칠 수 있다) */
+export const CUSTOM_PRESETS = {
+  school: ["기자", "선생님"], road: ["기자"], park: ["기자", "시민"],
+  weather: ["캐스터"], talk: ["아나운서", "전문가"], sports: ["기자", "선수"],
+  science: ["기자", "과학자"], eco: ["기자", "전문가"], traffic: ["기자", "경찰관"],
+  shop: ["리포터", "사장님"], culture: ["리포터", "공연자"], breaking: ["아나운서", "현장기자"],
+};
+
 /** 화질(기상캐스터 스튜디오와 같음): 촬영 화면·장면 녹화 크기, 카메라 해상도, 녹화 비트레이트가 함께 바뀐다.
  *  clip = 장면 녹화 비트레이트, out = 완성 영상(합치기) 비트레이트, mbPerMin = 완성 영상 1분 크기(대략) */
 export const QUALITIES = {

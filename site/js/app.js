@@ -3,7 +3,7 @@
 // 영상·사진·입력한 글은 서버에 올리지 않고 이 태블릿에만 둔다(공통 local 모듈). 입력한 글은 textContent·캔버스로만 쓴다.
 import { local } from "/shared/local.js";
 import { ask, openModal, emptyBox } from "/shared/dialog.js";
-import { APP_SLUG, SCENE_TYPES, BACKGROUNDS, MAX_CLIP_SEC, MAX_SCENES, maxCast, onScreen, typeOf, newScene, sceneName, defaultState, cleanState, cleanFileName, baseName, qualityOf } from "./data.js";
+import { APP_SLUG, SCENE_TYPES, BACKGROUNDS, CUSTOM_PRESETS, MAX_CLIP_SEC, MAX_SCENES, maxCast, onScreen, typeOf, newScene, sceneName, defaultState, cleanState, cleanFileName, baseName, qualityOf } from "./data.js";
 import { W, H, drawBackground, drawCover, drawDesk, drawTitleCard, loadPhotos } from "./art.js";
 import { drawStage } from "./stage.js";
 import { Camera, Cutout } from "./camera.js";
@@ -188,16 +188,21 @@ export async function startApp(ctx = {}) {
 
   function addScene() {
     if (busy() || st.scenes.length >= MAX_SCENES) return;
-    const pick = (type) => {
+    const pick = (type, preset = null) => {
       m.close();
       const s = newScene(type);
+      if (preset) {
+        // 미리 정한 장면: 장면 이름·배경·등장인물 역할을 채워 둔다
+        s.name = preset.label; s.bg = preset.id;
+        s.cast = (CUSTOM_PRESETS[preset.id] || [""]).map((role) => ({ role, name: "" }));
+      }
       st.scenes.push(s); sceneId = s.id; final = null; save();
       renderBoard("setup"); renderEditor();
       toast(type === "custom" ? `장면 ${eul(st.scenes.length)} 넣었어요. 아래에서 장면 이름과 등장인물을 적어요.` : `장면 ${eul(st.scenes.length)} 넣었어요. 아래에서 장면 이름과 나오는 사람을 정해요.`);
     };
     const choices = el("div", "nc-addtype");
     for (const [type, t] of Object.entries(SCENE_TYPES)) {
-      const b = button("nc-addtype__btn", null, () => pick(type));
+      const b = button("nc-addtype__btn", null, () => (type === "custom" ? pickPreset() : pick(type)));
       const who = type === "custom" ? "장면 이름과 등장인물을 직접 적어요" : t.roles.filter((r) => !r.offscreen).map((r) => r.label).join(" · ");
       // 직접 만들기는 사진 대신 같은 크기 칸 가운데에 ＋ 만
       const shot = type === "custom" ? el("span", "nc-addtype__plus", "＋") : sceneThumb(newScene(type, "tmp"), BACKGROUNDS[type][0].id, 240);
@@ -205,7 +210,20 @@ export async function startApp(ctx = {}) {
       b.append(shot, el("b", null, type === "custom" ? "직접 만들기" : t.label), el("small", null, who));
       choices.append(b);
     }
-    const m = openModal({ title: "어떤 장면을 넣을까요?", body: choices, large: true, wide: true });   // 세 가지를 가로 한 줄로
+    let m = openModal({ title: "어떤 장면을 넣을까요?", body: choices, large: true, wide: true });   // 세 가지를 가로 한 줄로
+    // 직접 만들기: 뉴스 소재가 되는 미리 정한 장면 12가지 중에서 하나를 고른다
+    function pickPreset() {
+      m.close();
+      const grid = el("div", "nc-presets");
+      for (const bg of BACKGROUNDS.custom) {
+        const b = button("nc-addtype__btn nc-preset", null, () => pick("custom", bg));
+        const roles = (CUSTOM_PRESETS[bg.id] || []).join(" · ");
+        b.append(sceneThumb({ ...newScene("custom", "tmp"), bg: bg.id }, bg.id, 200), el("b", null, bg.label), el("small", null, roles));
+        grid.append(b);
+      }
+      const back = button("ss-btn", "◀ 뒤로", () => { m.close(); addScene(); });
+      m = openModal({ title: "어떤 장면을 만들까요?", body: grid, foot: [back], large: true, wide: true });
+    }
   }
 
   /** 고른 장면 고치기(모든 장면 같은 모양): 머리 줄 = "장면 N" + 장면 이름 칸 + 순서 옮기기·지우기,

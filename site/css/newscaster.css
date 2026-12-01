@@ -260,3 +260,10 @@
 .nc-addtype__plus { display: grid; place-items: center; aspect-ratio: 16 / 9; border: 2px dashed var(--as-bd); border-radius: 6px;
   color: var(--as-acc); font: 700 56px/1 var(--as-fh); }
 @media (max-width: 720px) { .nc-addtype { grid-template-columns: minmax(0, 1fr); } }
+/* 직접 만들기: 미리 정한 장면 12가지(네 칸씩) */
+.nc-presets { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }   /* 여섯 칸 두 줄: 창이 태블릿 화면 안에 들어가게 */
+.nc-preset { gap: 4px; padding: 8px; }
+.nc-preset b { font-size: 20px; }
+.nc-preset small { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px), (orientation: portrait) { .nc-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 720px) { .nc-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
