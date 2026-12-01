@@ -288,11 +288,10 @@ export async function startApp(ctx = {}) {
       row.append(el("span", "nc-set__k", label), opts);
       return row;
     };
-    // 배경·데스크 고르기는 한 줄에(한 화면에 들어가게)
+    // 배경·데스크 고르기는 한 줄에, 왼쪽 "장면 N + 장면 이름" 줄과 같은 높이에
     const top = el("div", "nc-editor__bgrow");
     top.append(pair("배경", s.useBg, (v) => { s.useBg = v; sceneChanged(); }));
     if (s.useBg && s.type === "studio") top.append(pair("데스크", !!s.desk, (v) => { s.desk = v; sceneChanged(); }));   // 앵커 데스크는 뉴스룸만
-    bg.append(top);
     if (s.useBg) {
       const cards = el("div", "nc-cards");
       cards.setAttribute("role", "group"); cards.setAttribute("aria-label", "배경 고르기");
@@ -300,9 +299,10 @@ export async function startApp(ctx = {}) {
       bg.append(cards);
     } else bg.append(el("p", "nc-note", "배경 없이 카메라 화면 그대로 찍어요. 자막은 적으면 나와요."));
 
+    // 두 칸 두 줄: [장면 N + 이름 | 배경·데스크] / [등장인물 | 배경 고르기]
     const body = el("div", `nc-editor__grid is-${s.type}`);
-    body.append(people, bg);
-    box.replaceChildren(head, body);
+    body.append(head, top, people, bg);
+    box.replaceChildren(body);
   }
   /** 방송 설정에서 장면의 배경을 바꾼 뒤: 스토리보드·편집 칸·촬영 화면을 다시 그린다 */
   function sceneChanged() {

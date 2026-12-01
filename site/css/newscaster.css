@@ -235,3 +235,12 @@
 .nc-cast__add:disabled { opacity: .5; cursor: not-allowed; }
 .nc-cast__add:focus-visible { outline: 3px solid var(--as-acc); outline-offset: 2px; }
 .nc-editor__k .nc-role--head { margin-left: auto; flex: 0 1 300px; font: inherit; }
+/* 장면 편집 두 칸 두 줄: 윗줄(장면 이름 | 배경·데스크)은 같은 높이로 가운데 맞춤, 단추 높이도 이름 칸(56px)과 같게 */
+.nc-editor__grid { row-gap: 10px; }
+.nc-editor__grid > .nc-editor__head, .nc-editor__grid > .nc-editor__bgrow { align-self: center; }
+.nc-editor__bgrow .nc-mini .nc-chip { min-height: 56px; }
+@media (max-width: 900px), (orientation: portrait) {
+  .nc-editor__grid > .nc-editor__bgrow { order: 3; }
+  .nc-editor__grid > .nc-editor__people { order: 2; }
+  .nc-editor__grid > .nc-editor__bg { order: 4; }
+}
