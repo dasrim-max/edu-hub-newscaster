@@ -267,3 +267,5 @@
 .nc-preset small { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 900px), (orientation: portrait) { .nc-presets { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 720px) { .nc-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 카메라맨은 맨 아래 줄에 따로 */
+.nc-editor__people > .nc-role--camera { flex: 0 0 100%; justify-content: start; grid-template-columns: auto 100px; }

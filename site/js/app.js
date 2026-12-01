@@ -284,7 +284,13 @@ export async function startApp(ctx = {}) {
       add.disabled = locked;
       castHead.append(add);
     }
-    if (camRole) people.append(field(camRole.label, textInput(s.people[camRole.id] || "", 20, "끝 화면에만", (v) => { s.people[camRole.id] = v; }, `${camRole.label} 이름`)));
+    // 카메라맨은 늘 맨 아래 줄에 따로(화면 이름표에는 안 나오고 끝 화면에만)
+    if (camRole) {
+      const cam = field(camRole.label, textInput(s.people[camRole.id] || "", 20, "이름", (v) => { s.people[camRole.id] = v; }, `${camRole.label} 이름 (끝 화면에만 나와요)`));
+      cam.classList.add("nc-role--camera");
+      cam.title = "끝 화면에만 나와요";
+      people.append(cam);
+    }
 
     // 오른쪽: 배경 사용·미사용, 배경 고르기(+ 내 사진), 앵커 데스크
     const bg = el("div", "nc-editor__bg");
