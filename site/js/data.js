@@ -33,9 +33,16 @@ export const typeOf = (scene) => SCENE_TYPES[scene?.type] || SCENE_TYPES.studio;
 // "photo" = 학생이 고른 내 사진(이 태블릿에만 저장, 장면마다)
 export const BACKGROUNDS = {
   studio: [{ id: "gold", label: "골드 뉴스룸" }, { id: "blue", label: "블루 뉴스룸" }, { id: "neon", label: "네온 뉴스룸" }],
-  street: [{ id: "school", label: "학교" }, { id: "road", label: "거리" }, { id: "park", label: "공원" }],
+  // 뉴스룸이 아닌 장면(기자 인터뷰·직접 만든 장면)의 배경: 뉴스 소재가 되는 다양한 장면.
+  // 학교·거리·공원은 사진이 있고, 나머지는 site/img/bg-<id>.webp 사진을 넣으면 나온다(그 전에는 이름이 적힌 그림)
+  street: [
+    { id: "school", label: "학교" }, { id: "road", label: "거리" }, { id: "park", label: "공원" },
+    { id: "weather", label: "날씨 예보" }, { id: "talk", label: "대담·토론" }, { id: "sports", label: "스포츠" },
+    { id: "science", label: "과학·발명" }, { id: "eco", label: "환경" }, { id: "traffic", label: "교통·안전" },
+    { id: "shop", label: "생활·맛집" }, { id: "culture", label: "문화·공연" }, { id: "breaking", label: "속보" },
+  ],
 };
-BACKGROUNDS.custom = [...BACKGROUNDS.studio, ...BACKGROUNDS.street];   // 직접 만든 장면은 6가지 모두에서 고른다
+BACKGROUNDS.custom = BACKGROUNDS.street;
 
 /** 화질(기상캐스터 스튜디오와 같음): 촬영 화면·장면 녹화 크기, 카메라 해상도, 녹화 비트레이트가 함께 바뀐다.
  *  clip = 장면 녹화 비트레이트, out = 완성 영상(합치기) 비트레이트, mbPerMin = 완성 영상 1분 크기(대략) */

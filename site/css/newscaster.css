@@ -181,7 +181,6 @@
 .nc-editor__people { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; align-content: start; }
 .nc-editor__bg { display: grid; gap: 8px; align-content: start; }
 .nc-editor__bg .nc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.nc-editor__grid.is-custom .nc-editor__bg .nc-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }   /* 직접 만든 장면은 사진 6장 + 내 사진: 다섯 칸씩 */
 /* 직접 만든 장면의 등장인물: 역할 + 이름 + 지우기, 두 줄씩 */
 .nc-cast { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
 .nc-cast__row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) 52px; gap: 6px; }
@@ -198,3 +197,27 @@
 .nc-card > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }   /* 배경 이름이 두 줄로 늘어나지 않게 */
 .nc-editor { gap: 8px; }
 .nc-editor__people, .nc-cast { row-gap: 8px; }
+
+/* ───── 장면 편집(모든 장면 같은 모양): 머리 줄 "장면 N" + 장면 이름 칸, 왼쪽 등장인물(역할 옆에 이름 칸), 오른쪽 배경(넓게) ───── */
+.nc-editor__head { flex-wrap: nowrap; }
+.nc-editor__head .nc-sub { flex: none; white-space: nowrap; }
+.nc .nc-editor__name { flex: 1 1 auto; max-width: 420px; min-width: 0; }
+.nc-editor__grid { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+.nc-editor__people { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.nc-editor__k { grid-column: 1 / -1; font: 700 18px var(--as-fh); }
+.nc-role { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.nc-role__k { font: 700 18px var(--as-fh); white-space: nowrap; }
+.nc-cast { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; }
+.nc-cast__row { grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) 52px; }
+/* 배경 고르기 칸: 뉴스룸 5칸, 그 밖의 장면(다양한 뉴스 장면 12가지 + 내 사진)은 7칸씩 */
+.nc-editor__grid .nc-editor__bg .nc-cards { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.nc-editor__grid.is-studio .nc-editor__bg .nc-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.nc-editor__bg .nc-card { font-size: 14px; padding: 3px; }
+.nc-editor__bg .nc-card__plus { font-size: 20px; }
+@media (max-width: 900px), (orientation: portrait) {
+  .nc-editor__grid .nc-editor__bg .nc-cards { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .nc-editor__head { flex-wrap: wrap; }
+  .nc-editor__people, .nc-cast { grid-template-columns: minmax(0, 1fr); }
+}

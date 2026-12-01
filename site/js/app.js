@@ -191,16 +191,17 @@ export async function startApp(ctx = {}) {
     const m = openModal({ title: "어떤 장면을 넣을까요?", body: choices, large: true });
   }
 
-  /** 고른 장면 고치기: 머리 줄(순서 옮기기·지우기) + 왼쪽 이름·역할(등장인물) + 오른쪽 배경 설정 */
+  /** 고른 장면 고치기(모든 장면 같은 모양): 머리 줄 = "장면 N" + 장면 이름 칸 + 순서 옮기기·지우기,
+   *  아래 왼쪽 = 등장인물(역할 옆에 이름 칸), 오른쪽 = 배경 설정 */
   function renderEditor() {
     const s = cur(), box = $("[data-nc-editor]"), n = noOf(s.id), locked = busy();
     const head = el("div", "nc-editor__head");
-    head.append(el("h2", "nc-sub", `장면 ${n} · ${typeOf(s).label}`));
+    head.append(el("h2", "nc-sub", `장면 ${n}`));
     const edited = () => { final = null; save(); renderBoard("setup"); };
-    const field = (label, input, note) => {
-      const f = el("label", "nc-field"), lab = el("span", "ss-label", label);
-      if (note) lab.append(el("small", "nc-note", ` ${note}`));
-      f.append(lab, input);
+    // 역할 이름을 칸 왼쪽에 붙인 한 줄(칸을 줄여 오른쪽 배경 고르기를 넓게)
+    const field = (label, input) => {
+      const f = el("label", "nc-role");
+      f.append(el("span", "nc-role__k", label), input);
       return f;
     };
     const textInput = (value, max, placeholder, onInput, ariaLabel) => {
@@ -211,13 +212,18 @@ export async function startApp(ctx = {}) {
       return i;
     };
 
-    // 왼쪽: 장면 이름 + 역할(뉴스룸·기자 인터뷰) 또는 등장인물(직접 만든 장면)
-    const people = el("div", "nc-editor__people");
+    // 장면 이름: 머리 줄 "장면 N" 바로 옆
     const custom = s.type === "custom";
-    people.append(field("장면 이름", textInput(s.name, 16, custom ? "예: 날씨 예보" : sceneName(st.scenes, { ...s, name: "" }), (v) => { s.name = v; })));
+    const nameInput = textInput(s.name, 16, custom ? "장면 이름(예: 날씨 예보)" : `장면 이름(${sceneName(st.scenes, { ...s, name: "" })})`, (v) => { s.name = v; }, `장면 ${n} 이름`);
+    nameInput.classList.add("nc-editor__name");
+    head.append(nameInput);
+
+    // 왼쪽: 등장인물만
+    const people = el("div", "nc-editor__people");
+    people.append(el("span", "nc-editor__k", "등장인물"));
     for (const r of typeOf(s).roles) {
-      const note = r.offscreen ? "끝 화면에만 나와요" : r.optional ? "없으면 비워 둬요" : "";
-      people.append(field(r.label, textInput(s.people[r.id] || "", 20, r.optional && !r.offscreen ? "비우면 안 나와요" : `${r.label} 이름`, (v) => { s.people[r.id] = v; }), note));
+      const hint = r.offscreen ? "끝 화면에만" : r.optional ? "없으면 비워요" : "이름";
+      people.append(field(r.label, textInput(s.people[r.id] || "", 20, hint, (v) => { s.people[r.id] = v; }, `${r.label} 이름`)));
     }
     if (custom) {
       // 등장인물: 역할 + 이름(최대 4명). 화면 이름표는 적은 차례대로 왼쪽·오른쪽에 번갈아
@@ -225,7 +231,7 @@ export async function startApp(ctx = {}) {
       cast.setAttribute("role", "group"); cast.setAttribute("aria-label", "등장인물");
       s.cast.forEach((c, k) => {
         const row = el("div", "nc-cast__row");
-        const role = textInput(c.role, 10, "역할(예: 기상캐스터)", (v) => { c.role = v; }, `등장인물 ${k + 1} 역할`);
+        const role = textInput(c.role, 10, "역할", (v) => { c.role = v; }, `등장인물 ${k + 1} 역할`);
         const who = textInput(c.name, 20, "이름", (v) => { c.name = v; }, `등장인물 ${k + 1} 이름`);
         const del = button("ss-btn nc-cast__del", "×", () => {
           s.cast.splice(k, 1);
@@ -243,6 +249,7 @@ export async function startApp(ctx = {}) {
         cast.append(add);
       }
       people.append(cast);
+      people.append(people.querySelector(".nc-role"));   // 카메라맨은 등장인물 뒤로
     }
 
     // 오른쪽: 배경 사용·미사용, 배경 고르기(+ 내 사진), 앵커 데스크
@@ -280,7 +287,7 @@ export async function startApp(ctx = {}) {
     const acts = el("div", "nc-editor__acts");
     acts.append(back, fwd, del);
     head.append(acts);
-    const body = el("div", `nc-editor__grid${custom ? " is-custom" : ""}`);
+    const body = el("div", `nc-editor__grid is-${s.type}`);
     body.append(people, bg);
     box.replaceChildren(head, body);
   }

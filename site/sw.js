@@ -7,7 +7,8 @@ const APP = "/newscaster/";
 const SHELL = [
   APP, `${APP}index.html`, `${APP}manifest.webmanifest`, `${APP}css/newscaster.css`,
   ...["app", "art", "boot", "camera", "data", "guard", "offline", "record", "stage"].map((f) => `${APP}js/${f}.js`),
-  ...["icon-192.png", "icon-512.png", "studio-gold.webp", "studio-blue.webp", "studio-neon.webp", "street-school.webp", "street-road.webp", "street-park.webp"].map((f) => `${APP}img/${f}`),
+  ...["icon-192.png", "icon-512.png", "studio-gold.webp", "studio-blue.webp", "studio-neon.webp", "street-school.webp", "street-road.webp", "street-park.webp",
+    ...["weather", "talk", "sports", "science", "eco", "traffic", "shop", "culture", "breaking"].map((id) => `bg-${id}.webp`)].map((f) => `${APP}img/${f}`),
   // 로그인 없이 열 때 쓰는 공통 모듈(initApp 은 교사·학생일 때만 로그인 모듈을 불러온다)
   ...["app", "config", "embed", "util", "dialog", "ui", "design", "app-styles", "local"].map((f) => `/shared/${f}.js`),
   "/shared/ui/js/theme.js", "/shared/ui/js/ui.js",

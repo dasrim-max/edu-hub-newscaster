@@ -1,7 +1,7 @@
 // 영상 속 그림(캔버스): 기본 배경 사진 6가지(뉴스룸 3·인터뷰 3, site/img), 앵커 데스크(기상캐스터 스튜디오와 같은 그림), 뉴스 자막, 시작·끝 화면.
 // 여기 색 값은 화면 틀이 아니라 영상 속 "꾸미기"다 — CLAUDE.md 의 꾸미기 전용 파일 예외.
 // 모든 함수는 1280×720 좌표로 그린다.
-import { credits } from "./data.js";
+import { credits, BACKGROUNDS } from "./data.js";
 
 export const W = 1280, H = 720;
 const FAMILY = '"Pretendard", "Noto Sans KR", system-ui, sans-serif';
@@ -65,6 +65,8 @@ const PHOTOS = {
     school: { src: "img/street-school.webp", crop: [0, 20, 1770, 995] },
     road: { src: "img/street-road.webp", crop: FULL },
     park: { src: "img/street-park.webp", crop: FULL },
+    // 선생님이 올릴 사진: site/img/bg-<id>.webp (가로 16:9 권장). 크기를 모르므로 화면에 꽉 차게 가운데를 쓴다(crop 없음)
+    ...Object.fromEntries(BACKGROUNDS.street.slice(3).map((b) => [b.id, { src: `img/bg-${b.id}.webp`, crop: null }])),
   },
 };
 const loaded = {};
@@ -79,15 +81,25 @@ export function loadPhotos() {
     try { await Promise.race([img.decode(), late]); loaded[key] = img; } catch { console.warn("사진을 아직 불러오지 못했어요:", p.src); }
   })));
 }
+/** 사진이 아직 없는 배경: 부드러운 색 + 장면 이름(사진을 넣으면 바뀐다) */
+const TINTS = ["#3d6fb6", "#2f8f83", "#7a5bb5", "#b5643d", "#3f8a4a", "#a2475e"];
+function placeholder(ctx, scene, id) {
+  const all = [...(BACKGROUNDS[scene] || []), ...BACKGROUNDS.street, ...BACKGROUNDS.studio];
+  const label = all.find((b) => b.id === id)?.label || "";
+  const i = Math.max(0, BACKGROUNDS.street.findIndex((b) => b.id === id));
+  ctx.fillStyle = gradient(ctx, 0, H, TINTS[i % TINTS.length], "#10172a"); ctx.fillRect(0, 0, W, H);
+  ctx.save(); ctx.globalAlpha = 0.18; ctx.fillStyle = "#fff"; fit(ctx, label, W / 2, H / 2 - 60, 1100, 150, 900, "center"); ctx.restore();
+}
 /** 장면의 기본 배경 사진. 모르는 id 면 그 장면의 첫 사진 */
 export function drawBackground(ctx, scene, id) {
   // 그 종류의 사진에서 찾고, 없으면 다른 종류에서(직접 만든 장면은 6가지 모두 쓴다), 그래도 없으면 그 종류의 첫 사진
   const home = Object.hasOwn(PHOTOS, scene) ? scene : "studio";
   const from = [home, ...Object.keys(PHOTOS)].find((k) => Object.hasOwn(PHOTOS[k], String(id))) || home;
   const key = Object.hasOwn(PHOTOS[from], String(id)) ? id : Object.keys(PHOTOS[from])[0];
-  const img = loaded[`${from}:${key}`];
-  if (!img) { rect(ctx, "#9aa3ad", 0, 0, W, H); return; }
-  const [sx, sy, sw, sh] = PHOTOS[from][key].crop;
+  const img = loaded[`${from}:${key}`], crop = PHOTOS[from][key].crop;
+  if (!img) { placeholder(ctx, from, key); return; }
+  if (!crop) { drawCover(ctx, img); return; }
+  const [sx, sy, sw, sh] = crop;
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
 }
 
