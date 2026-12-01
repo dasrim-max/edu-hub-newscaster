@@ -425,7 +425,12 @@ export async function startApp(ctx = {}) {
     const list = BACKGROUNDS[s.type].map((bg) => ({ id: bg.id, label: bg.label }));
     if (myPhotos[s.id]) list.push({ id: "photo", label: "내 사진" });
     return list.map((bg) => {
-      const b = button("nc-card", null, () => { cur().bg = bg.id; sceneChanged(); });
+      const b = button("nc-card", null, () => {
+        const sc = cur(), labels = BACKGROUNDS[sc.type].map((x) => x.label);
+        // 직접 만든 장면: 장면 이름이 비었거나 배경 이름 그대로면, 고른 배경 이름을 장면 이름으로(학생이 고쳐 쓴 이름은 그대로)
+        if (sc.type === "custom" && bg.id !== "photo" && (!sc.name.trim() || labels.includes(sc.name.trim()))) sc.name = bg.label;
+        sc.bg = bg.id; sceneChanged();
+      });
       b.append(sceneThumb({ ...s, useBg: true }, bg.id), el("span", null, bg.label));
       b.disabled = locked;
       b.setAttribute("aria-pressed", String(bg.id === s.bg));

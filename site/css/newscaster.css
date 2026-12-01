@@ -244,3 +244,14 @@
   .nc-editor__grid > .nc-editor__people { order: 2; }
   .nc-editor__grid > .nc-editor__bg { order: 4; }
 }
+
+/* 등장인물 칸 크기: 이름 칸은 4글자 정도로 좁게, 더한 등장인물의 역할 칸도 4글자가 보이게(같은 너비).
+   칸이 좁아진 만큼 한 줄에 여러 개가 들어가도록 줄 바꿈 배치 */
+.nc-editor__people { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; align-content: start; }
+.nc-editor__people > .nc-editor__k { flex: 1 1 100%; }
+/* 칸 너비 100px = 글자 20px × 4글자 + 양옆 여백 10px (더한 등장인물 줄 두 개가 한 줄에 들어간다) */
+.nc-role { grid-template-columns: auto 100px; }
+.nc .nc-role .ss-input--lg, .nc .nc-cast__row .ss-input--lg { width: 100px; min-width: 0; padding-left: 10px; padding-right: 10px; }
+.nc-cast__row { display: grid; grid-template-columns: 100px 100px 52px; gap: 6px; }
+/* 좌우 같은 너비: 왼쪽에 더한 등장인물 줄이 두 개씩 들어가게(배경 카드는 오른쪽에서 7칸) */
+.nc-editor__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
