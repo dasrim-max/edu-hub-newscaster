@@ -194,13 +194,14 @@ export async function startApp(ctx = {}) {
   function renderEditor() {
     const s = cur(), box = $("[data-nc-editor]"), n = noOf(s.id), locked = busy();
     const head = el("div", "nc-editor__head");
-    head.append(el("h2", "nc-sub", `장면 ${n} · ${typeOf(s).label}`), el("span", "nc-note", "장면 카드를 누르면 그 장면을 고쳐요"));
+    head.append(el("h2", "nc-sub", `장면 ${n} · ${typeOf(s).label}`));
     const name = el("input", "ss-input ss-input--lg");
     name.maxLength = 16; name.autocomplete = "off"; name.value = s.name; name.placeholder = sceneName(st.scenes, { ...s, name: "" });
     name.oninput = () => { s.name = name.value; final = null; save(); renderBoard("setup"); };
     const nameField = el("label", "nc-field");
     nameField.append(el("span", "ss-label", "장면 이름"), name);
-    const roles = el("div", "nc-grid nc-editor__roles");
+    const roles = el("div", "nc-editor__roles");
+    roles.append(nameField);
     for (const r of typeOf(s).roles) {
       const f = el("label", "nc-field"), lab = el("span", "ss-label", r.label);
       if (r.offscreen) lab.append(el("small", "nc-note", " 끝 화면에만 나와요"));
@@ -219,8 +220,9 @@ export async function startApp(ctx = {}) {
     const del = button("ss-btn ss-btn--danger", "장면 지우기", deleteScene);
     del.disabled = locked || st.scenes.length <= 1;
     const acts = el("div", "nc-editor__acts");
-    acts.append(back, fwd, el("span", "nc-spacer"), del);
-    box.replaceChildren(head, nameField, roles, acts);
+    acts.append(back, fwd, del);
+    head.append(acts);
+    box.replaceChildren(head, roles);
   }
   function moveScene(d) {
     const ids = st.scenes.map((s) => s.id), i = ids.indexOf(sceneId), j = i + d;
@@ -354,10 +356,15 @@ export async function startApp(ctx = {}) {
       b.disabled = locked;
       b.setAttribute("aria-pressed", String(bg.id === s.bg));
       return b;
-    });
+    }).concat((() => {
+      const add = fileButton("nc-card nc-card--add", null, "image/*", pickPhoto);
+      add.prepend(el("b", "nc-card__plus", "＋"), el("span", null, myPhotos[s.id] ? "다른 사진" : "내 사진"));
+      if (locked) add.classList.add("is-off");
+      return add;
+    })());
   }
   // 내 사진에서 고르기: 긴 쪽 1920px 로 줄여 이 태블릿에만 저장(장면마다)
-  $("[data-nc-photo-slot]").replaceChildren(fileButton("ss-btn nc-photo-btn", "내 사진에서 고르기", "image/*", async (f) => {
+  async function pickPhoto(f) {
     if (!/^image\//.test(f.type)) { toast("사진 파일만 고를 수 있어요."); return; }
     try {
       const s = cur(), small = await shrinkImage(f, 1920);
@@ -367,7 +374,7 @@ export async function startApp(ctx = {}) {
       changed();
       toast("사진을 배경으로 넣었어요.");
     } catch { toast("사진을 열지 못했어요. 다른 사진을 골라 주세요."); }
-  }));
+  }
 
   function paintShoot() {
     const set = cur(), locked = !!(recorder || counting);
@@ -375,7 +382,7 @@ export async function startApp(ctx = {}) {
       const b = button("nc-scene", null, () => { sceneId = s.id; changed(); });
       b.setAttribute("aria-pressed", String(s.id === set.id));
       b.disabled = locked;
-      b.append(el("b", null, `${i + 1} ${sceneName(st.scenes, s)}`), el("small", null, clips[s.id] ? `찍었어요 ${timeText(clips[s.id].duration)}` : "아직 안 찍었어요"));
+      b.append(el("b", null, `${i + 1} ${sceneName(st.scenes, s)}`), el("small", null, clips[s.id] ? `✓ ${timeText(clips[s.id].duration)}` : "안 찍음"));
       return b;
     }));
     $("[data-nc-hint]").textContent = typeOf(set).hint;
@@ -404,7 +411,7 @@ export async function startApp(ctx = {}) {
     $("[data-nc-play]").hidden = !clips[set.id] || locked;
     $("[data-nc-play]").textContent = `▶ 장면 ${noOf(set.id)} 보기`;
     $("[data-nc-save-clip]").hidden = !clips[set.id] || locked;
-    $$(".nc-step, .nc-foot button, .nc-photo-btn").forEach((b) => { b.disabled = busy(); });
+    $$(".nc-step, .nc-foot > [data-go]").forEach((b) => { b.disabled = busy(); });
   }
 
   (function loop(last) {
@@ -544,7 +551,11 @@ export async function startApp(ctx = {}) {
     const row = el("div", "nc-cliprow");
     row.append(label, play, load, keep);
     const none = !usedClips().length;
-    acts.replaceChildren(row, ...(none ? [emptyBox("아직 장면이 없어요", "'촬영'에서 찍거나, '불러오기'로 저장해 둔 장면 영상을 넣어요.")] : []));
+    acts.replaceChildren(row);
+    // 빈 상태는 영상 자리 위에 보여 준다(한 화면에 들어가게 높이를 늘리지 않음)
+    const empty = $("[data-nc-empty]");
+    empty.hidden = !none || !!final || !!merging;
+    if (none) empty.replaceChildren(emptyBox("아직 찍은 장면이 없어요", "'촬영'에서 찍거나, 장면을 고른 뒤 '불러오기'로 저장해 둔 장면 영상을 넣어요."));
     $("[data-nc-merge]").disabled = none || !!merging;
     const q = outQuality || st.quality;
     $$("[data-nc-q]").forEach((b) => { b.disabled = !!merging; b.setAttribute("aria-pressed", String(b.dataset.ncQ === q)); });

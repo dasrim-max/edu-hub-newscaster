@@ -115,3 +115,63 @@
 .nc-addtype__btn b { font: 700 20px var(--as-fh); }
 .nc-addtype__btn small { font-size: 16px; opacity: .8; }
 .nc-clipacts { display: grid; gap: 8px; }
+
+/* ───── 배치 시안 2: 세 화면 공통 틀. 위 = 장면 띠, 가운데 = 내용(.nc-body), 맨 아래 줄 = 이전·다음(.nc-foot, 늘 고정) ─────
+   크기(글자 20px·누르는 곳 52px)는 그대로 두고 배치로만 태블릿 가로 1280×720·세로 800×1180 한 화면에 맞춘다.
+   화면이 더 낮으면 가운데 내용만 스크롤되고 아래 줄은 그대로 보인다. */
+.nc-main { display: flex; flex-direction: column; overflow: hidden; padding: 8px max(16px, calc((100% - 1240px) / 2)) 0; }
+.nc:has(.ss-dock) .nc-main { padding-bottom: 88px; }   /* 수업 흐름 위젯이 뜬 교사 창: 아래 줄을 위젯 위로 */
+.nc-view:not([hidden]) { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0; }
+.nc-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; padding-bottom: 10px; }
+.nc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 10px 0 max(10px, env(safe-area-inset-bottom)); border-top: var(--as-bw) solid var(--as-bd); }
+.nc-foot > .nc-actions { flex: 1 1 auto; justify-content: center; align-items: center; }
+.nc-foot .nc-mic { flex: 0 1 200px; }
+
+/* 방송 설정: 제목 줄에 방송 이름 */
+.nc-titlerow { display: flex; align-items: center; gap: 12px 24px; flex-wrap: wrap; }
+.nc-inline { display: flex; align-items: center; gap: 12px; flex: 1 1 360px; max-width: 560px; }
+.nc-inline .ss-label { white-space: nowrap; }
+.nc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* 장면 띠: 가로 한 줄(6장까지 1280 화면에 들어간다) */
+.nc-board { display: flex; gap: 12px; }
+.nc-board > .nc-sb { flex: 0 0 196px; }
+.nc-sb__name { font-size: 20px; }
+
+/* 고른 장면: 머리 줄(제목 + 순서 옮기기·지우기) + 이름·역할 세 칸씩 */
+.nc-editor { gap: 10px; padding: 12px 16px; }
+.nc-editor__head { align-items: center; }
+.nc-editor__head .nc-editor__acts { margin-left: auto; }
+.nc-editor__roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; }
+
+/* 촬영: 장면 탭 한 줄, 화면 크기는 남은 높이에 맞춘다 */
+.nc-scene { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 52px; padding: 4px 14px; }
+.nc-frame { max-width: calc((100dvh - 290px) * 16 / 9); }
+[data-view="finish"] .nc-frame { max-width: calc((100dvh - 390px) * 16 / 9); }
+.nc-controls .nc-set .ss-input--lg { min-width: 0; }
+.nc-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.nc-card--add { position: relative; place-items: center; align-content: center; }
+.nc-card__plus { font-size: 24px; line-height: 1; }
+.nc-merging { display: grid; gap: 6px; }
+
+/* 세로 태블릿: 장면 띠는 여러 줄로, 촬영·완성은 화면 아래에 설정 두 칸 */
+@media (max-width: 900px), (orientation: portrait) {
+  .nc-board { flex-wrap: wrap; }
+  .nc-board > .nc-sb { flex: 1 1 140px; max-width: 200px; }
+  .nc-scenes { flex-wrap: wrap; }
+  .nc-scenes > .nc-scene { flex: 1 1 30%; }
+  .nc-controls { grid-template-columns: 1fr 1fr; column-gap: 16px; }
+  .nc-controls > .nc-cards, .nc-controls > label.nc-set, .nc-controls > .nc-note { grid-column: 1 / -1; }
+  [data-view="finish"] .nc-frame { max-width: none; }
+  [data-view="finish"] .nc-clipacts { grid-row: span 2; }
+}
+@media (max-width: 720px) {
+  .nc-editor__roles, .nc-controls { grid-template-columns: minmax(0, 1fr); }
+}
+/* 장면 탭은 늘 한 줄(장면이 6개여도): 넘치는 이름은 말줄임 */
+.nc-scenes { flex-wrap: nowrap; }
+.nc-scenes > .nc-scene { flex: 1 1 0; min-width: 0; }
+.nc-scene b, .nc-scene small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nc-scene small { flex: none; }
+.nc-frame__empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--as-card); }
