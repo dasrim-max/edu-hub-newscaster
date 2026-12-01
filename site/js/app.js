@@ -268,10 +268,8 @@ export async function startApp(ctx = {}) {
         castHead.append(add);
       }
       people.append(cast);
-      // 카메라맨(끝 화면에만)은 "등장인물 ＋" 제목 줄 오른쪽에(한 줄 아끼기)
-      const cam = people.querySelector(".nc-role");
-      cam.classList.add("nc-role--head");
-      castHead.append(cam);
+      // 카메라맨(끝 화면에만)은 다른 장면처럼 등장인물 맨 뒤 칸에
+      cast.append(people.querySelector(".nc-role"));
     }
 
     // 오른쪽: 배경 사용·미사용, 배경 고르기(+ 내 사진), 앵커 데스크
