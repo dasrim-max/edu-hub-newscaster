@@ -30,7 +30,7 @@ function fileButton(cls, text, accept, onFile) {
  * 끌어서 순서 바꾸기(마우스·손가락 모두: 포인터 이벤트). box 안의 [data-id] 카드를 끌면 다른 카드 자리로 옮기고,
  * 놓으면 onDone(새 순서의 id 배열). 조금도 끌지 않고 떼면 onTap(id). 키보드는 Enter·스페이스가 onTap.
  */
-function sortable(box, { onDone, onTap, locked = () => false }) {
+function sortable(box, { onDone, onTap, onMove = null, locked = () => false }) {
   box.addEventListener("pointerdown", (e) => {
     const card = e.target.closest("[data-id]");
     if (!card || !box.contains(card) || e.button > 0 || e.target.closest("button")) return;
@@ -66,7 +66,12 @@ function sortable(box, { onDone, onTap, locked = () => false }) {
   });
   box.addEventListener("keydown", (e) => {
     const card = e.target.closest("[data-id]");
-    if (card && !e.target.closest("button") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); onTap(card.dataset.id); }
+    if (!card || e.target.closest("button")) return;
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(card.dataset.id); }
+    // 키보드로 순서 바꾸기: Ctrl + ← / →
+    else if (onMove && e.ctrlKey && (e.key === "ArrowLeft" || e.key === "ArrowRight") && !locked()) {
+      e.preventDefault(); onMove(card.dataset.id, e.key === "ArrowLeft" ? -1 : 1);
+    }
   });
 }
 
@@ -172,6 +177,7 @@ export async function startApp(ctx = {}) {
     sortable($(`[data-nc-board="${mode}"]`), {
       locked: busy,
       onDone: reorder,
+      onMove: (id, d) => { sceneId = id; moveScene(d); $(`[data-nc-board="${mode}"] [data-id="${id}"]`)?.focus(); },
       onTap: (id) => { if (busy()) return; sceneId = id; renderBoard(mode); if (mode === "setup") renderEditor(); else paintFinish(); },
     });
   }
@@ -294,15 +300,6 @@ export async function startApp(ctx = {}) {
       bg.append(cards);
     } else bg.append(el("p", "nc-note", "배경 없이 카메라 화면 그대로 찍어요. 자막은 적으면 나와요."));
 
-    const i = n - 1;
-    const back = button("ss-btn", "◀ 앞으로", () => moveScene(-1)), fwd = button("ss-btn", "뒤로 ▶", () => moveScene(1));
-    back.disabled = locked || i === 0; fwd.disabled = locked || i === st.scenes.length - 1;
-    back.setAttribute("aria-label", "이 장면을 한 칸 앞으로"); fwd.setAttribute("aria-label", "이 장면을 한 칸 뒤로");
-    const del = button("ss-btn ss-btn--danger", "장면 지우기", deleteScene);
-    del.disabled = locked || st.scenes.length <= 1;
-    const acts = el("div", "nc-editor__acts");
-    acts.append(back, fwd, del);
-    head.append(acts);
     const body = el("div", `nc-editor__grid is-${s.type}`);
     body.append(people, bg);
     box.replaceChildren(head, body);
