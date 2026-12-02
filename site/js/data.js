@@ -2,7 +2,7 @@
 // 방송 = 장면 목록(순서대로, 스토리보드). 장면마다 종류(뉴스룸·기자 인터뷰), 이름, 출연자(역할 분담), 배경·자막·카메라 배치를 가진다.
 export const APP_SLUG = "newscaster";
 export const MAX_CLIP_SEC = 120;
-export const MAX_SCENES = 6;
+export const MAX_SCENES = 4;
 export const MAX_ONSCREEN = 4;   // 한 장면 화면에 이름표가 나오는 사람 수(정해진 역할 + 더한 등장인물)
 
 /** 장면 종류. roles: 그 종류의 장면에 늘 있는 역할(optional 은 비워도 됨, offscreen 은 끝 화면에만).
