@@ -59,7 +59,7 @@ export function drawStage(ctx, { scene, state, camera, cutout, myPhotos = {} }) 
         tagBoxes.push({ key, ...drawNameTag(ctx, role, name, side, tagY - i * (TAG_H() + 12), scene.tags?.[key]) });
       });
     }
-    drawShowName(ctx, state.show);
+    tagBoxes.push({ key: "show", ...drawShowName(ctx, state.show, scene.tags?.show) });   // 방송 이름도 끌어 옮길 수 있다
   }
   // 자막도 끌어 옮길 수 있다(scene.tags.cap). 맨 위에 그려지므로 겹치면 자막이 먼저 잡힌다
   const cap = drawCaption(ctx, type, set.caption, scene.tags?.cap);

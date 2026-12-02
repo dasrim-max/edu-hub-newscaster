@@ -113,7 +113,7 @@ export const CAPTION_Y = 590;
 export function drawCaption(ctx, type, caption, at = null) {
   const str = String(caption || "").trim();
   if (!str) return null;
-  const w = W - 120, h = 110;
+  const w = Math.round((W - 120) * 0.6), h = 110;   // 띠 길이: 화면 폭(양옆 60 빼고)의 60%. 긴 자막은 글자가 줄어든다
   let x = 60, y = CAPTION_Y;
   if (at) { x = Math.max(0, Math.min(W - w, at[0])); y = Math.max(0, Math.min(H - h, at[1])); }
   ctx.save();
@@ -157,11 +157,18 @@ export function drawNameTag(ctx, role, name, side, y, at = null) {
 }
 
 /** 오른쪽 위 방송 이름 */
-export function drawShowName(ctx, show) {
+/** at = [x, y](왼쪽 위)를 주면 그 자리(끌어서 옮긴 자리)에. 그린 상자 { x, y, w, h } 를 돌려준다 */
+export function drawShowName(ctx, show, at = null) {
+  const str = show || "우리 반 뉴스", h = 52;
   ctx.save();
+  ctx.font = font(900, 40);
+  const w = Math.min(440, ctx.measureText(str).width);
+  let x = W - 44 - w, y = 82 - h / 2;
+  if (at) { x = Math.max(0, Math.min(W - w, at[0])); y = Math.max(0, Math.min(H - h, at[1])); }
   ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 10;
-  ctx.fillStyle = "#fff"; fit(ctx, show || "우리 반 뉴스", W - 44, 82, 440, 40, 900, "right");
+  ctx.fillStyle = "#fff"; fit(ctx, str, x + w, y + h / 2, 440, 40, 900, "right");
   ctx.restore();
+  return { x, y, w, h };
 }
 
 /** 학생이 고른 사진을 화면에 꽉 차게(넘치는 곳은 잘라서) 그린다 */

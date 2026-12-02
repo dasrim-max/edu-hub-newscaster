@@ -565,7 +565,7 @@ export async function startApp(ctx = {}) {
     $$(".nc-step, .nc-foot > [data-go]").forEach((b) => { b.disabled = busy(); });
   }
 
-  // 촬영 화면의 이름표·자막: 마우스(손가락)로 끌어 자리 옮기기, 두 번 누르면 처음 자리로. 녹화 중에는 못 옮긴다
+  // 촬영 화면의 이름표·자막·방송 이름: 마우스(손가락)로 끌어 자리 옮기기, 두 번 누르면 처음 자리로. 녹화 중에는 못 옮긴다
   {
     let drag = null;
     const at = (e) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) * 1280 / r.width, (e.clientY - r.top) * 720 / r.height]; };
