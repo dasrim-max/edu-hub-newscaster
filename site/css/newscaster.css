@@ -363,3 +363,103 @@
 /* 정해진 역할(아나운서·기자 1·시민 1·카메라맨)도 더한 등장인물 줄과 같은 칸 나눔: [역할 | 이름 | (지우기 자리)] */
 .nc-editor__people > .nc-role, .nc-editor__people > .nc-role--camera { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 52px; gap: 6px; }
 .nc-role__k { padding-left: 10px; overflow: hidden; text-overflow: ellipsis; }
+
+/* 나만의 장면: 줄의 남은 칸을 오른쪽 끝까지 채운다(일곱 칸이면 12가지 뒤 두 칸, 네·두 칸이면 한 줄 전체) */
+.nc-preset--mine { grid-column: span 2; }
+@media (max-width: 900px), (orientation: portrait) { .nc-preset--mine { grid-column: 1 / -1; } }
+
+/* 촬영 화면 이름표 끌어 옮기기(끄는 동안 화면이 밀리지 않게) */
+[data-nc-stage] { touch-action: none; }
+[data-nc-stage][data-over="tag"] { cursor: grab; }
+[data-nc-stage][data-drag="on"] { cursor: grabbing; }
+
+/* 지우기(×) 단추: 보이는 동그라미는 작게(28px), 누르는 곳은 그대로 52px */
+.nc-sb__del, .nc .nc-cast__del { position: relative; isolation: isolate; background: transparent; border: 0; box-shadow: none; font: 700 15px/1 var(--as-fh); }
+.nc-sb__del { top: 0; right: 0; }
+.nc-sb__del::before, .nc .nc-cast__del::before { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: 28px; height: 28px; transform: translate(-50%, -50%);
+  border: var(--as-bw) solid var(--as-bd); border-radius: 50%; background: var(--as-card); }
+.nc-sb__del { position: absolute; }
+
+/* ＋(등장인물 더하기)도 ×와 같은 크기: 보이는 동그라미 28px, 누르는 곳 52px */
+.nc-cast__add { position: relative; isolation: isolate; background: transparent; color: var(--as-on-acc); font: 700 16px/1 var(--as-fh); }
+.nc-cast__add::before { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: 28px; height: 28px; transform: translate(-50%, -50%);
+  border-radius: 50%; background: var(--as-acc); }
+/* ×(지우기)는 빨간 바탕에 흰 글자. 공통 디자인에 빨간색 값이 없어 앱에서만 정한다(포털에 공통 값 요청) */
+:root { --nc-del: #e5484d; }
+.nc-sb__del, .nc .nc-cast__del { color: #fff; }
+.nc-sb__del::before, .nc .nc-cast__del::before { border: 0; background: var(--nc-del); }
+
+/* ───── 촬영: 장면 고르기 카드(방송 설정 스토리보드와 같은 모양, 한 줄에 가로로 작게) ───── */
+.nc-scenes > .nc-sb--shoot { flex: 0 1 280px; min-width: 0; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px;
+  cursor: pointer; touch-action: manipulation; }
+.nc-sb--shoot .nc-sb__shot canvas { border-radius: 4px; }
+.nc-sb--shoot .nc-sb__no { top: 3px; left: 3px; min-width: 26px; height: 26px; padding: 0 6px; font-size: 16px; }
+.nc-sb--shoot .nc-sb__txt { display: grid; min-width: 0; }
+.nc-sb--shoot .nc-sb__sub.is-done { color: var(--as-acc); opacity: 1; font-weight: 700; }
+.nc-sb--shoot:disabled { opacity: .5; cursor: not-allowed; }
+.nc-frame { max-width: calc((100dvh - 310px) * 16 / 9); }
+@media (max-width: 900px), (orientation: portrait) {
+  .nc-scenes > .nc-sb--shoot { flex: 1 1 0; grid-template-columns: minmax(0, 1fr); }
+}
+
+/* ───── 완성(가로 태블릿): 미리 보기 크기를 촬영 화면과 똑같이, 오른쪽은 남은 너비를 모두 쓴다 ─────
+   촬영 화면 미리 보기 = min(왼쪽 칸 너비(전체 − 오른쪽 320 − 사이 16), (화면 높이 − 310) × 16/9) */
+@media (min-width: 901px) and (orientation: landscape) {
+  .nc-finish { grid-template-columns: min(calc(100% - 336px), calc((100dvh - 310px) * 16 / 9)) minmax(0, 1fr); }
+  [data-view="finish"] .nc-frame { max-width: none; }
+  /* 장면 줄: 넓으면 한 줄, 좁으면 단추가 아랫줄로 */
+  .nc-cliprow2 { display: flex; flex-wrap: wrap; align-items: center; }
+  .nc-cliprow2__grip { flex: none; width: 14px; }
+  .nc-cliprow2__txt { flex: 1 1 150px; }
+  .nc-cliprow2 .nc-chip { flex: 1 0 auto; }
+  .nc-cliprow2 .nc-chip:first-of-type { margin-left: auto; }
+  .nc-fin .nc-mini .nc-chip { padding: 0 8px; white-space: nowrap; }
+  .nc-fin__pair .ss-btn { padding: 0 10px; white-space: nowrap; }
+}
+/* 완성: '아직 찍은 장면이 없어요'는 한 줄로 작게, 장면 목록은 남은 높이만큼(넘치면 목록 안에서만 내려 봄) */
+[data-nc-noclip] .ss-empty { padding: 8px 12px; gap: 2px; min-height: 0; }
+[data-nc-noclip] .ss-empty span { font-size: 15px; }
+@media (min-width: 901px) and (orientation: landscape) {
+  .nc-cliprows { max-height: calc(100dvh - 450px); }
+  .nc-fin:has([data-nc-noclip]:not([hidden])) .nc-cliprows { max-height: calc(100dvh - 520px); }
+}
+@media (max-width: 900px), (orientation: portrait) {
+  .nc-cliprows { max-height: none; overflow: visible; }
+}
+@media (min-width: 901px) and (orientation: landscape) {
+  .nc-fin:has([data-nc-noclip]:not([hidden])) .nc-cliprows { max-height: calc(100dvh - 540px); }
+}
+@media (max-width: 900px), (orientation: portrait) {
+  .nc-cliprows { max-height: calc(100dvh - 920px); min-height: 130px; overflow-y: auto; }
+  .nc-fin:has([data-nc-noclip]:not([hidden])) .nc-cliprows { max-height: calc(100dvh - 990px); }
+}
+
+/* ───── 완성(시안 1): 촬영 화면과 같은 틀 ─────
+   위 장면 카드(끌어서 순서) · 왼쪽 미리 보기(촬영 화면과 같은 크기) · 오른쪽 고른 장면 단추와 화질 · 아래 줄 합치기·저장 */
+[data-view="finish"] .nc-frame { max-width: calc((100dvh - 310px) * 16 / 9); }
+.nc-fincards > .nc-sb--fin { cursor: grab; touch-action: none; }
+.nc-fincards > .nc-sb--fin.is-locked { cursor: default; }
+.nc-fin2__side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.nc-fin2__pick { margin: 0; font: 700 18px var(--as-fh); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+[data-nc-pick-acts] { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+[data-nc-pick-acts] .nc-fin2__play { grid-column: 1 / -1; }
+[data-nc-pick-acts] .nc-chip { min-height: 52px; }
+[data-nc-pick-acts] label.nc-chip { position: relative; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+[data-view="finish"] .nc-foot .nc-actions { flex-wrap: nowrap; }
+@media (min-width: 901px) and (orientation: landscape) {
+  [data-view="finish"] .nc-shoot { align-items: stretch; }
+  .nc-fin2__side > .nc-set { flex: 1 1 0; min-height: 52px; max-height: 88px; align-items: stretch; }
+  .nc-fin2__side > .nc-set > .nc-set__k { align-self: center; }
+  .nc-fin2__side .nc-mini { align-items: stretch; }
+  .nc-fin2__side .nc-mini .nc-chip { height: auto; }
+  [data-nc-pick-acts] { flex: 2 1 0; max-height: 176px; grid-auto-rows: minmax(52px, 1fr); }
+}
+@media (max-width: 900px), (orientation: portrait) {
+  [data-view="finish"] .nc-frame { max-width: none; }
+  .nc-fincards > .nc-sb--fin { flex: 1 1 0; grid-template-columns: minmax(0, 1fr); }
+  [data-nc-pick-acts] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  [data-nc-pick-acts] .nc-fin2__play { grid-column: auto; }
+}
+/* 완성: 찍은 장면이 없을 때는 안내 상자 하나만(한 줄로), 설명 줄은 숨김 */
+[data-view="finish"] [data-nc-noclip]:not([hidden]) ~ [data-nc-info] { display: none; }
+[data-view="finish"] [data-nc-noclip] .ss-empty { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; column-gap: 10px; }

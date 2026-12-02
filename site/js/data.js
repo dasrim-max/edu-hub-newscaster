@@ -79,6 +79,7 @@ export function newScene(type = "studio", id = newSceneId()) {
     useBg: true, bg: BACKGROUNDS[t][0].id, caption: "", pos: "center", size: "md",
     desk: t === "studio",   // 앵커 데스크(뉴스룸 장면만 쓴다)
     cast: t === "custom" ? [{ role: "", name: "" }] : [],   // 더한 등장인물(역할 + 이름)
+    tags: {},   // 끌어 옮긴 이름표·자막 자리 { 화면 차례 또는 "cap": [x, y] } (1280×720 기준)
   };
 }
 
@@ -110,6 +111,9 @@ function cleanScene(from, fallbackId) {
   if (s.type === "custom" && !s.cast.length) s.cast = [{ role: "", name: "" }];
   if (from.bg === "photo" || BACKGROUNDS[s.type].some((b) => b.id === from.bg)) s.bg = from.bg;
   s.caption = text(from.caption, 30);
+  for (const [k, v] of Object.entries(from.tags || {})) {
+    if (/^(\d|cap)$/.test(k) && Array.isArray(v) && v.length === 2 && v.every(Number.isFinite)) s.tags[k] = [Math.round(v[0]), Math.round(v[1])];
+  }
   if (has(POSITIONS, from.pos)) s.pos = from.pos;
   if (has(SIZES, from.size)) s.size = from.size;
   return s;

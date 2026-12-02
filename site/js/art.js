@@ -105,27 +105,55 @@ export function drawBackground(ctx, scene, id) {
 
 /* ───── 글자 띠 ───── */
 /** 뉴스 자막: 왼쪽 색 칸 + 흰 띠. 글이 없으면 그리지 않는다 */
-export function drawCaption(ctx, type, caption) {   // type: 장면 종류("studio" 뉴스룸 / "street" 인터뷰)
+/** 방송 자막 윗줄(꼬리표 위쪽). 이름표는 이보다 위에 놓는다 */
+export const CAPTION_Y = 590;
+
+/** 방송 자막. type: 장면 종류("studio" 뉴스룸 / "street" 인터뷰). at = [x, y] 를 주면 그 자리(끌어서 옮긴 자리)에.
+ *  그린 상자 { x, y, w, h } 를 돌려준다(자막이 없으면 null) */
+export function drawCaption(ctx, type, caption, at = null) {
   const str = String(caption || "").trim();
-  if (!str) return;
+  if (!str) return null;
+  const w = W - 120, h = 110;
+  let x = 60, y = CAPTION_Y;
+  if (at) { x = Math.max(0, Math.min(W - w, at[0])); y = Math.max(0, Math.min(H - h, at[1])); }
   ctx.save();
-  rect(ctx, type === "street" ? "rgba(214,32,60,.94)" : "rgba(0,113,227,.94)", 80, 610, 180, 74);
-  rect(ctx, "rgba(255,255,255,.93)", 260, 610, 940, 74);
-  ctx.fillStyle = "#fff"; fit(ctx, type === "street" ? "현장" : "뉴스", 170, 649, 150, 38, 900, "center");
-  ctx.fillStyle = "#111"; fit(ctx, str, 286, 649, 890, 42, 800);
+  const label = type === "street" ? "현장" : "뉴스";
+  ctx.font = font(800, 26);
+  const lw = ctx.measureText(label).width + 36;
+  rect(ctx, type === "street" ? "rgba(196,24,48,.96)" : "rgba(16,49,107,.96)", x, y, lw, 38);
+  ctx.fillStyle = "#fff"; fit(ctx, label, x + lw / 2, y + 20, lw - 16, 26, 800, "center");
+  rect(ctx, "rgba(255,255,255,.9)", x, y + 38, w, 72);
+  ctx.fillStyle = "#111"; fit(ctx, str, x + 28, y + 75, w - 56, 42, 800);
   ctx.restore();
+  return { x, y, w, h };
 }
 
-/** 이름표. side = "left" | "right" */
-export function drawNameTag(ctx, role, name, side, y) {
+/** 이름표 높이: 이름 칸 54 + 역할 띠 34 */
+export const TAG_H = (withRole = true) => (withRole ? 88 : 54);
+
+/** 이름표. at = [x, y] 를 주면 그 자리(학생이 끌어서 옮긴 자리)에. 그린 상자 { x, y, w, h } 를 돌려준다 */
+export function drawNameTag(ctx, role, name, side, y, at = null) {
   ctx.save();
-  const str = name ? `${role}  ${name}` : role;
-  ctx.font = font(800, 30);
-  const w = Math.min(460, ctx.measureText(str).width + 44);
-  const x = side === "right" ? W - 80 - w : 80;
-  rect(ctx, "rgba(0,0,0,.68)", x, y, w, 52);
-  ctx.fillStyle = "#fff"; fit(ctx, str, x + 22, y + 27, w - 44, 30, 800);
+  const top = name || role, sub = name ? role : "";   // 이름을 안 적었으면 역할만 큰 칸에
+  ctx.font = font(900, 36);
+  const nw = Math.min(420, ctx.measureText(top).width + 48);
+  ctx.font = font(700, 22);
+  const sw = sub ? Math.min(420, ctx.measureText(sub).width + 36) : 0;
+  const w = Math.max(nw, sw), h = TAG_H(!!sub);
+  let x = side === "right" ? W - 80 - w : 80;
+  if (at) { x = Math.max(0, Math.min(W - w, at[0])); y = Math.max(0, Math.min(H - h, at[1])); }
+  const nx = side === "right" && !at ? x + w - nw : x;   // 오른쪽 이름표는 오른쪽 끝을 맞춘다
+  const g = ctx.createLinearGradient(0, y, 0, y + 54);
+  g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#dbe8f8");
+  rect(ctx, g, nx, y, nw, 54);
+  rect(ctx, "#1f5fbf", nx, y, nw, 4);
+  ctx.fillStyle = "#0b2a6b"; fit(ctx, top, nx + nw / 2, y + 30, nw - 32, 36, 900, "center");
+  if (sub) {
+    rect(ctx, "rgba(16,49,107,.92)", x, y + 54, w, 34);
+    ctx.fillStyle = "#fff"; fit(ctx, sub, x + w / 2, y + 72, w - 24, 22, 700, "center");
+  }
   ctx.restore();
+  return { x, y, w, h };
 }
 
 /** 오른쪽 위 방송 이름 */

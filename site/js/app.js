@@ -5,7 +5,7 @@ import { local } from "/shared/local.js";
 import { ask, openModal, emptyBox } from "/shared/dialog.js";
 import { APP_SLUG, SCENE_TYPES, BACKGROUNDS, CUSTOM_PRESETS, MAX_CLIP_SEC, MAX_SCENES, maxCast, onScreen, typeOf, newScene, sceneName, defaultState, cleanState, cleanFileName, baseName, qualityOf } from "./data.js";
 import { W, H, drawBackground, drawCover, drawDesk, drawTitleCard, loadPhotos } from "./art.js";
-import { drawStage } from "./stage.js";
+import { drawStage, tagBoxes } from "./stage.js";
 import { Camera, Cutout } from "./camera.js";
 import { ClipRecorder, mergeClips, canRecord, extOf, downloadFile, sizeText, timeText } from "./record.js";
 import { recoverFromCrash } from "./guard.js";
@@ -183,9 +183,10 @@ export async function startApp(ctx = {}) {
   }
 
   // 완성 ① 들어갈 장면: 줄을 위아래로 끌어 순서 바꾸기(방송 설정·촬영 순서도 함께 바뀐다)
-  sortable($("[data-nc-cliprows]"), {
-    axis: "y", locked: busy, onDone: reorder,
-    onMove: (id, d) => { sceneId = id; moveScene(d); $(`[data-nc-cliprows] [data-id="${id}"]`)?.focus(); },
+  sortable($("[data-nc-fincards]"), {
+    locked: busy, onDone: reorder,
+    onMove: (id, d) => { sceneId = id; moveScene(d); $(`[data-nc-fincards] [data-id="${id}"]`)?.focus(); },
+    onTap: (id) => { if (busy()) return; sceneId = id; paintFinish(); },
   });
 
   /* ───── 1. 방송 설정 ───── */
@@ -529,11 +530,18 @@ export async function startApp(ctx = {}) {
 
   function paintShoot() {
     const set = cur(), locked = !!(recorder || counting);
+    // 장면 고르기: 방송 설정 스토리보드와 같은 카드(그림 + 번호 + 이름 + 찍은 상태). 한 줄에 작게
     $("[data-nc-scenes]").replaceChildren(...st.scenes.map((s, i) => {
-      const b = button("nc-scene", null, () => { sceneId = s.id; changed(); });
+      const c = clips[s.id], b = button("nc-sb nc-sb--shoot", null, () => { sceneId = s.id; changed(); });
       b.setAttribute("aria-pressed", String(s.id === set.id));
+      b.setAttribute("aria-current", String(s.id === set.id));
+      b.setAttribute("aria-label", `장면 ${i + 1} ${sceneName(st.scenes, s)}, ${c ? `찍음 ${timeText(c.duration)}` : "안 찍음"}`);
       b.disabled = locked;
-      b.append(el("b", null, `${i + 1} ${sceneName(st.scenes, s)}`), el("small", null, clips[s.id] ? `✓ ${timeText(clips[s.id].duration)}` : "안 찍음"));
+      const shot = el("div", "nc-sb__shot");
+      shot.append(sceneThumb(s, s.bg, 160), el("b", "nc-sb__no", String(i + 1)));
+      const txt = el("span", "nc-sb__txt");
+      txt.append(el("span", "nc-sb__name", sceneName(st.scenes, s)), el("small", `nc-sb__sub${c ? " is-done" : " is-off"}`, c ? `✓ ${timeText(c.duration)}` : "안 찍음"));
+      b.append(shot, txt);
       return b;
     }));
     $("[data-nc-hint]").textContent = typeOf(set).hint;
@@ -555,6 +563,41 @@ export async function startApp(ctx = {}) {
     $("[data-nc-play]").textContent = `▶ 장면 ${noOf(set.id)} 보기`;
     $("[data-nc-save-clip]").hidden = !clips[set.id] || locked;
     $$(".nc-step, .nc-foot > [data-go]").forEach((b) => { b.disabled = busy(); });
+  }
+
+  // 촬영 화면의 이름표·자막: 마우스(손가락)로 끌어 자리 옮기기, 두 번 누르면 처음 자리로. 녹화 중에는 못 옮긴다
+  {
+    let drag = null;
+    const at = (e) => { const r = stage.getBoundingClientRect(); return [(e.clientX - r.left) * 1280 / r.width, (e.clientY - r.top) * 720 / r.height]; };
+    const hit = (e) => { const [x, y] = at(e); return [...tagBoxes].reverse().find((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h); };
+    stage.addEventListener("pointerdown", (e) => {
+      const b = !busy() && hit(e);
+      if (!b) return;
+      const [x, y] = at(e);
+      drag = { id: e.pointerId, key: b.key, dx: x - b.x, dy: y - b.y };
+      try { stage.setPointerCapture(e.pointerId); } catch { /* 이미 끝난 손가락 */ }
+      stage.dataset.drag = "on"; e.preventDefault();
+    });
+    stage.addEventListener("pointermove", (e) => {
+      if (!drag) { stage.dataset.over = !busy() && hit(e) ? "tag" : ""; return; }
+      if (e.pointerId !== drag.id) return;
+      const [x, y] = at(e), s = cur();
+      s.tags = s.tags || {};
+      s.tags[drag.key] = [Math.round(x - drag.dx), Math.round(y - drag.dy)];
+    });
+    const end = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const b = tagBoxes.find((t) => t.key === drag.key), s = cur();
+      const t = s.tags?.[drag.key];   // 화면 밖으로 끈 것은 안쪽 자리로
+      if (b && t) s.tags[drag.key] = [Math.max(0, Math.min(1280 - Math.round(b.w), t[0])), Math.max(0, Math.min(720 - Math.round(b.h), t[1]))];
+      drag = null; stage.dataset.drag = ""; save();
+    };
+    stage.addEventListener("pointerup", end);
+    stage.addEventListener("pointercancel", end);
+    stage.addEventListener("dblclick", (e) => {
+      const b = !busy() && hit(e), s = cur();
+      if (b && s.tags?.[b.key]) { delete s.tags[b.key]; save(); }
+    });
   }
 
   (function loop(last) {
@@ -681,23 +724,32 @@ export async function startApp(ctx = {}) {
   const mergeCanvas = $("[data-nc-merge-canvas]"), finalVideo = $("[data-nc-final]");
   const usedClips = () => st.scenes.filter((s) => clips[s.id]).map((s) => clips[s.id]);
   function paintFinish() {
-    // ① 들어갈 장면: 방송 순서대로 한 줄씩(장면 이름·상태 + ▶ 보기 · 불러오기 · 저장). 줄을 끌면 순서가 바뀐다
-    const rows = st.scenes.map((sc, i) => {
-      const c = clips[sc.id], row = el("div", `nc-cliprow2${c ? " is-done" : ""}`);
-      row.dataset.id = sc.id; row.tabIndex = 0; row.setAttribute("role", "listitem");
-      const txt = el("span", "nc-cliprow2__txt");
-      txt.append(el("b", null, `장면 ${i + 1} ${sceneName(st.scenes, sc)}`),
-        el("small", null, c ? `${c.loaded ? "불러온 영상" : "찍은 장면"} ${timeText(c.duration)}${c.hasAudio === false ? " · 소리 없음" : ""}` : "안 찍음 · 빠져요"));
-      const play = button("nc-chip", "▶ 보기", () => openClip(sc.id));
-      const load = fileButton("nc-chip nc-chip--file", "불러오기", "video/*", (f) => loadClip(sc.id, f));
-      const keep = button("nc-chip", "저장", () => saveClip(sc.id));
-      play.disabled = keep.disabled = !c || !!merging;
-      if (merging) load.classList.add("is-off");
-      row.setAttribute("aria-label", `장면 ${i + 1} ${sceneName(st.scenes, sc)}, ${c ? "찍음" : "안 찍음"}`);
-      row.append(el("span", "nc-cliprow2__grip", "⋮⋮"), txt, play, load, keep);
-      return row;
-    });
-    $("[data-nc-cliprows]").replaceChildren(...rows);
+    // 위 장면 카드(촬영 화면과 같은 모양): 눌러 고르고, 끌어 순서를 바꾼다. 안 찍은 장면은 빠진다
+    const set = cur();
+    $("[data-nc-fincards]").replaceChildren(...st.scenes.map((s, i) => {
+      const c = clips[s.id], card = el("div", "nc-sb nc-sb--shoot nc-sb--fin");
+      card.dataset.id = s.id; card.tabIndex = 0;
+      card.setAttribute("role", "listitem");
+      card.setAttribute("aria-current", String(s.id === set.id));
+      card.setAttribute("aria-label", `장면 ${i + 1} ${sceneName(st.scenes, s)}, ${c ? `찍음 ${timeText(c.duration)}` : "안 찍음, 빠져요"}`);
+      if (busy()) card.classList.add("is-locked");
+      const shot = el("div", "nc-sb__shot");
+      shot.append(sceneThumb(s, s.bg, 160), el("b", "nc-sb__no", String(i + 1)));
+      const txt = el("span", "nc-sb__txt");
+      txt.append(el("span", "nc-sb__name", sceneName(st.scenes, s)),
+        el("small", `nc-sb__sub${c ? " is-done" : " is-off"}`, c ? `✓ ${timeText(c.duration)}${c.loaded ? " 불러옴" : ""}` : "안 찍음 · 빠져요"));
+      card.append(shot, txt);
+      return card;
+    }));
+    // 오른쪽: 고른 장면의 ▶ 보기 · 불러오기 · 저장
+    const c = clips[set.id];
+    $("[data-nc-pick]").textContent = `장면 ${noOf(set.id)} ${sceneName(st.scenes, set)} · ${c ? `${c.loaded ? "불러온 영상" : "찍은 장면"} ${timeText(c.duration)}${c.hasAudio === false ? " · 소리 없음" : ""}` : "안 찍음"}`;
+    const play = button("nc-chip nc-fin2__play", "▶ 보기", () => openClip(set.id));
+    const load = fileButton("nc-chip nc-chip--file", "불러오기", "video/*", (f) => loadClip(set.id, f));
+    const keep = button("nc-chip", "저장", () => saveClip(set.id));
+    play.disabled = keep.disabled = !c || !!merging;
+    if (merging) load.classList.add("is-off");
+    $("[data-nc-pick-acts]").replaceChildren(play, load, keep);
     const none = !usedClips().length;
     const noclip = $("[data-nc-noclip]");
     noclip.hidden = !none;
@@ -712,7 +764,7 @@ export async function startApp(ctx = {}) {
     if (!final && !merging) {
       mergeCanvas.width = W; mergeCanvas.height = H;
       drawTitleCard(mergeCanvas.getContext("2d"), st, 1);
-      $("[data-nc-info]").textContent = "'영상 합치기'를 누르면 시작 화면 + 찍은 장면(① 순서대로) + 끝 화면이 이어진 영상이 만들어져요.";
+      $("[data-nc-info]").textContent = "'영상 합치기'를 누르면 시작 화면 + 찍은 장면(위 카드 순서대로) + 끝 화면이 이어진 영상이 만들어져요.";
     }
   }
   $("[data-nc-merge]").onclick = async () => {
