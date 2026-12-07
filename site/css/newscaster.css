@@ -384,10 +384,9 @@
 .nc-cast__add { position: relative; isolation: isolate; background: transparent; color: var(--as-on-acc); font: 700 16px/1 var(--as-fh); }
 .nc-cast__add::before { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: 28px; height: 28px; transform: translate(-50%, -50%);
   border-radius: 50%; background: var(--as-acc); }
-/* ×(지우기)는 빨간 바탕에 흰 글자. 공통 디자인에 빨간색 값이 없어 앱에서만 정한다(포털에 공통 값 요청) */
-:root { --nc-del: #e5484d; }
-.nc-sb__del, .nc .nc-cast__del { color: #fff; }
-.nc-sb__del::before, .nc .nc-cast__del::before { border: 0; background: var(--nc-del); }
+/* ×(지우기)는 앱 스타일의 지우기 빨강: 바탕 --as-danger, 그 위 ×는 --as-on-danger (앱이 빨강을 따로 정하지 않는다) */
+.nc-sb__del, .nc .nc-cast__del { color: var(--as-on-danger); }
+.nc-sb__del::before, .nc .nc-cast__del::before { border: 0; background: var(--as-danger); }
 
 /* ───── 촬영: 장면 고르기 카드(방송 설정 스토리보드와 같은 모양, 한 줄에 가로로 작게) ───── */
 .nc-scenes > .nc-sb--shoot { flex: 0 1 280px; min-width: 0; grid-template-columns: 112px minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px;
