@@ -1,8 +1,8 @@
 // 장면·배경·역할 정의와 저장 값 정리. 화면(DOM)을 쓰지 않는다.
 // 방송 = 장면 목록(순서대로, 스토리보드). 장면마다 종류(뉴스룸·기자 인터뷰), 이름, 출연자(역할 분담), 배경·자막·카메라 배치를 가진다.
 export const APP_SLUG = "newscaster";
-export const MAX_CLIP_SEC = 120;
-export const MAX_SCENES = 4;
+export const MAX_CLIP_SEC = 300;   // 장면 하나를 처음부터 끝까지(다시 한 말 포함) 찍을 수 있게 5분. 자동 컷 편집으로 줄인다
+export const MAX_SCENES = 10;
 export const MAX_ONSCREEN = 4;   // 한 장면 화면에 이름표가 나오는 사람 수(정해진 역할 + 더한 등장인물)
 
 /** 장면 종류. roles: 그 종류의 장면에 늘 있는 역할(optional 은 비워도 됨, offscreen 은 끝 화면에만).
@@ -89,6 +89,7 @@ export const defaultState = () => ({
   scenes: [newScene("studio", "studio"), newScene("street", "street")],
   facing: "environment",
   quality: "mid",
+  autoCut: false,   // 자동 컷 편집(완성 화면에서 사용·미사용)
 });
 
 function cleanScene(from, fallbackId) {
@@ -136,6 +137,7 @@ export function cleanState(saved) {
   }
   if (saved.facing === "user") st.facing = "user";
   if (has(QUALITIES, saved.quality)) st.quality = saved.quality;
+  st.autoCut = saved.autoCut === true;
   return st;
 }
 
