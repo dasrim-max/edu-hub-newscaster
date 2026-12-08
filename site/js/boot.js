@@ -31,7 +31,7 @@ function installButton() {
 }
 
 try {
-  const app = await initApp({ appSlug: APP_SLUG, appVersion: "1.1", appHome: "./", guest: true });
+  const app = await initApp({ appSlug: APP_SLUG, appVersion: "1.2", appHome: "./", guest: true });
   const ctx = { role: app.role };
   if (app.role === "student") {
     ctx.keepAlive = () => app.me.idle?.extend?.();
