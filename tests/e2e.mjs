@@ -1,4 +1,4 @@
-// 화면 자동 시험(크롬): 장면 수·종류 바꾸기·촬영 화면 장면 추가·자동 컷 편집·컷 미리 보기·합치기
+// 화면 자동 시험(크롬): 장면 수(12개까지)·종류 바꾸기·촬영 화면 장면 추가·합치기
 //   준비: 포털 저장소를 옆 폴더(../edu-hub)에 두고, playwright 가 설치된 곳에서
 //   node tests/e2e.mjs            → 로컬 서버(scripts/dev.mjs)를 켜고 시험한 뒤 끈다
 //   SHOTS=1 node tests/e2e.mjs    → tests/shots/ 에 화면 사진도 남긴다
@@ -44,54 +44,38 @@ try {
   assert.equal(await p.inputValue(".nc-cast__row input >> nth=1"), "민준");
   step("종류 바꾸기(적은 이름 남김)");
 
-  // 3. 장면 수 줄이기 6 → 5 (영상 없으니 묻지 않음)
+  // 3. 장면 수 12개까지(＋ 막힘) → 11개로 줄이기(영상 없으니 묻지 않음)
+  for (let i = 0; i < 6; i++) await p.click("[data-nc-count-up]");
+  assert.equal(await p.textContent("[data-nc-count-n]"), "12개");
+  assert.ok(await p.isDisabled("[data-nc-count-up]"), "12개에서 ＋ 가 막혀야 함");
+  assert.equal(await p.locator('[data-nc-board="setup"] .nc-sb--add').count(), 0, "12개면 장면 추가 카드가 없어야 함");
   await p.click("[data-nc-count-dn]");   // 지운 장면의 저장 파일을 비우는 동안 잠깐 걸린다
-  await p.waitForFunction(() => document.querySelector("[data-nc-count-n]").textContent === "5개", null, { timeout: 5000 });
-  assert.equal(await p.locator('[data-nc-board="setup"] .nc-sb[data-id]').count(), 5);
-  step("장면 수 6 → 5");
+  await p.waitForFunction(() => document.querySelector("[data-nc-count-n]").textContent === "11개", null, { timeout: 5000 });
+  assert.equal(await p.locator('[data-nc-board="setup"] .nc-sb[data-id]').count(), 11);
+  step("장면 수 12개까지, 12 → 11");
   await shot("1-setup");
 
   // 4. 촬영 화면: 장면 띠 + ＋ 장면 추가 → 새 장면이 골라짐
   await p.click('.nc-step[data-go="shoot"]');
   await p.waitForTimeout(800);
-  assert.ok((await p.getAttribute("[data-nc-scenes]", "class")).includes("is-many"));
+  // 배치 시안 B: 장면 띠는 6칸 격자(12개면 두 줄)
+  assert.match(await p.evaluate(() => getComputedStyle(document.querySelector("[data-nc-scenes]")).gridTemplateColumns.split(" ").length + ""), /^6$/);
   await p.click("[data-nc-scenes] .nc-sb--add");
   await p.click(".nc-addtype__btn >> nth=0");
   await p.waitForTimeout(400);
-  assert.match(await p.locator('[data-nc-scenes] > .nc-sb[aria-current="true"]').textContent(), /^6/);
+  assert.match(await p.locator('[data-nc-scenes] > .nc-sb[aria-current="true"]').textContent(), /^12/);
+  assert.equal(await p.locator("[data-nc-scenes] .nc-sb--add").count(), 0, "12개면 촬영 화면 장면 추가도 없어야 함");
   step("촬영 화면 장면 추가");
   await shot("2-shoot");
 
-  // 5. 완성: 장면 1 에 시험 영상 불러오기 → 컷 편집 사용 → 자를 곳 5군데
+  // 5. 완성: 장면 1 에 시험 영상 불러오기 → 합치기(길이 = 시작 2.2 + 장면 47.2 + 끝 2.6)
   await p.click('.nc-step[data-go="finish"]');
   await p.locator("[data-nc-fincards] [data-id]").first().click();
   await p.setInputFiles("[data-nc-pick-acts] input[type=file]", clip);
   await p.waitForFunction(() => /불러온 영상/.test(document.querySelector("[data-nc-pick]").textContent), null, { timeout: 20000 });
-  await p.click('[data-nc-autocut="on"]');
-  await p.waitForSelector(".nc-cutitem", { timeout: 20000 });
-  const items = await p.locator(".nc-cutitem").allTextContents();
-  assert.equal(items.length, 5, items.join(" | "));
-  assert.equal(items.filter((t) => t.includes("다시 한 곳")).length, 2, items.join(" | "));
-  step(`자동 컷 찾기: ${items.join(" | ")}`);
+  assert.equal(await p.locator("[data-nc-autocut], [data-nc-cut]").count(), 0, "컷 편집 화면이 남아 있음");
+  step("완성: 시험 영상 불러오기(컷 편집 없음)");
   await shot("3-finish");
-
-  // 6. 하나 끄기 → 남는 길이가 늘어남
-  const before = await p.textContent("[data-nc-cut] p");
-  await p.locator(".nc-cutitem").nth(2).click();
-  const after = await p.textContent("[data-nc-cut] p");
-  assert.notEqual(before, after);
-  assert.match(after, /4\/5군데/);
-  step(`자를 곳 끄기: ${after}`);
-
-  // 7. 컷 미리 보기: 앞의 빈 곳을 건너뛰고 틀어짐
-  await p.click('[data-nc-cut] .nc-chip:has-text("컷 미리 보기")');
-  await p.waitForTimeout(1200);
-  const t = await p.evaluate(() => document.querySelector(".nc-preview video").currentTime);
-  assert.ok(t > 2, `앞의 빈 곳(0–2초)을 건너뛰지 않음: ${t}`);
-  step(`컷 미리 보기(지금 ${t.toFixed(1)}초)`);
-  await p.keyboard.press("Escape");
-
-  // 8. 합치기: 길이 = 시작 2.2 + 남긴 장면 + 끝 2.6
   await p.click("[data-nc-merge]");
   await p.waitForFunction(() => !document.querySelector("[data-nc-final]").hidden, null, { timeout: 120000 });
   const dur = await p.evaluate(async () => {
@@ -101,8 +85,7 @@ try {
     return v.duration;
   });
   const info = await p.textContent("[data-nc-info]");
-  assert.match(info, /컷 편집함/);
-  assert.ok(dur > 33 && dur < 38, `합친 길이 ${dur}초(31초 + 시작·끝 4.8초 근처여야 함)`);
+  assert.ok(dur > 49.5 && dur < 54, `합친 길이 ${dur}초(47.2 + 시작·끝 4.8 근처여야 함)`);
   step(`합치기: ${info} (${dur.toFixed(1)}초)`);
   await shot("4-merged");
 

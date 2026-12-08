@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# 시험 파일 다시 만들기(보통은 필요 없음: tests/fixtures/ 에 들어 있다). espeak-ng(한국어)와 ffmpeg 가 필요하다.
+# 시험 영상 다시 만들기(보통은 필요 없음: tests/fixtures/clip.webm 에 들어 있다). espeak-ng(한국어)와 ffmpeg 가 필요하다.
 #   bash tests/make-fixtures.sh
-# speech.wav: 16kHz 한 채널 47초. 문장 사이 쉼, 더듬다 멈춘 말, 같은 말 다시 하기, 장면 처음부터 다시 찍기, 앞뒤 빈 곳 + 약한 잡음
-# clip.webm : speech.wav + 움직이는 시험 그림(화면 시험에서 '불러오기'로 넣는 장면 영상)
+# clip.webm: 47초 한국어 합성 음성(문장 사이 쉼, 다시 한 말, 앞뒤 빈 곳 + 약한 잡음) + 움직이는 시험 그림(화면 시험에서 '불러오기'로 넣는 장면 영상)
 set -euo pipefail
 OUT="$(cd "$(dirname "$0")" && pwd)/fixtures"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
@@ -25,7 +24,7 @@ printf "file '%s'\n" s25.wav r_a.wav s06.wav r_b1cut.wav s10.wav r_b2.wav s30.wa
   s10.wav r_f1.wav s06.wav r_f2.wav s10.wav r_g1.wav s06.wav r_g2.wav s40.wav > list.txt
 ffmpeg -loglevel error -y -f concat -safe 0 -i list.txt -c pcm_s16le clean.wav
 ffmpeg -loglevel error -y -i clean.wav -f lavfi -i "anoisesrc=c=pink:a=0.006:r=16000:seed=7" \
-  -filter_complex "[0][1]amix=inputs=2:duration=first:normalize=0" -ar 16000 -ac 1 "$OUT/speech.wav"
-ffmpeg -loglevel error -y -f lavfi -i "testsrc=size=320x180:rate=15" -i "$OUT/speech.wav" -shortest \
+  -filter_complex "[0][1]amix=inputs=2:duration=first:normalize=0" -ar 16000 -ac 1 speech.wav
+ffmpeg -loglevel error -y -f lavfi -i "testsrc=size=320x180:rate=15" -i speech.wav -shortest \
   -c:v libvpx -b:v 150k -c:a libopus -b:a 32k -ar 48000 -ac 1 "$OUT/clip.webm"
-echo "만들었어요: $OUT/speech.wav, $OUT/clip.webm"
+echo "만들었어요: $OUT/clip.webm"

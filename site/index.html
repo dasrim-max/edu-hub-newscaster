@@ -48,7 +48,7 @@
           <h1 class="nc-sr">방송 설정</h1>
           <label class="nc-inline"><span class="ss-label">방송 이름</span>
             <input class="ss-input ss-input--lg" data-nc-show maxlength="12" autocomplete="off" placeholder="우리 반 뉴스"></label>
-          <!-- 장면 수: 필요한 만큼 정하면 그 수만큼 장면을 만든다(10개까지). 촬영 화면에서도 ＋로 더할 수 있다 -->
+          <!-- 장면 수: 필요한 만큼 정하면 그 수만큼 장면을 만든다(12개까지). 촬영 화면에서도 ＋로 더할 수 있다 -->
           <div class="nc-count2" role="group" aria-label="장면 수">
             <span class="ss-label">장면 수</span>
             <button type="button" class="nc-count2__btn" data-nc-count-dn aria-label="장면 하나 빼기">−</button>
@@ -148,13 +148,6 @@
           <div class="nc-controls nc-fin2__side">
             <p class="nc-fin2__pick" data-nc-pick></p>
             <div class="nc-mini" role="group" aria-label="고른 장면" data-nc-pick-acts></div>
-            <!-- 자동 컷 편집: 빈 곳·다시 한 곳을 찾아 자르기(이 기기 안에서만). 자를 곳마다 켜고 끈다 -->
-            <div class="nc-set"><span class="nc-set__k">컷 편집</span>
-              <div class="nc-mini" role="group" aria-label="자동 컷 편집">
-                <button type="button" class="nc-chip" data-nc-autocut="on">사용</button>
-                <button type="button" class="nc-chip" data-nc-autocut="off">미사용</button>
-              </div></div>
-            <div class="nc-cut" data-nc-cut hidden></div>
             <div class="nc-set"><span class="nc-set__k">화질</span>
               <div class="nc-mini" role="group" aria-label="완성 영상 화질">
                 <button type="button" class="nc-chip" data-nc-q="low">낮음</button>

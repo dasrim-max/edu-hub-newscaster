@@ -1,4 +1,4 @@
-// 화면 흐름: 1 방송 설정(장면 수·순서·역할 분담) → 2 촬영(장면마다, 장면 더하기) → 3 완성(순서 다듬기·자동 컷 편집·합치기·저장).
+// 화면 흐름: 1 방송 설정(장면 수·순서·역할 분담) → 2 촬영(장면마다, 장면 더하기) → 3 완성(순서 다듬기·합치기·저장).
 // 장면은 스토리보드(카드)로 보여 주고, 카드를 누르면 고르기, 끌면(마우스·손가락) 순서 바꾸기.
 // 영상·사진·입력한 글은 서버에 올리지 않고 이 태블릿에만 둔다(공통 local 모듈). 입력한 글은 textContent·캔버스로만 쓴다.
 import { local } from "/shared/local.js";
@@ -9,7 +9,6 @@ import { drawStage, tagBoxes } from "./stage.js";
 import { Camera, Cutout } from "./camera.js";
 import { ClipRecorder, mergeClips, canRecord, extOf, downloadFile, sizeText, timeText } from "./record.js";
 import { recoverFromCrash } from "./guard.js";
-import { CUT_VER, findCuts, activeCuts, keptSeconds, cutEndAt } from "./cut.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -97,9 +96,6 @@ export async function startApp(ctx = {}) {
   const save = () => store.set("state", st);
   await loadPhotos();   // 기본 배경 사진 6장(고르기 칸 그림에도 쓴다)
   const clips = {};      // 장면 번호 → 찍은(불러온) 영상
-  // 자동 컷 편집 결과: 장면 번호 → { v, ok, silent, cuts: [{ a, b, kind, on }] } (이 기기에만, 찍은 영상이 바뀌면 다시 찾는다)
-  let cuts = cleanCuts(store.get("cuts"));
-  const saveCuts = () => store.set("cuts", cuts);
   const myPhotos = {};   // 장면 번호 → 학생이 고른 배경 사진
   for (const s of st.scenes) await loadSceneFiles(s.id);
   async function loadSceneFiles(id) {
@@ -110,7 +106,6 @@ export async function startApp(ctx = {}) {
   }
   async function dropSceneFiles(id) {
     delete clips[id]; delete myPhotos[id];
-    if (cuts[id]) { delete cuts[id]; saveCuts(); }
     await store.blobs.del(`clip:${id}`); await store.blobs.del(`photo:${id}`);
   }
 
@@ -619,7 +614,6 @@ export async function startApp(ctx = {}) {
       add.disabled = locked;
       return add;
     })()] : []));
-    $("[data-nc-scenes]").classList.toggle("is-many", st.scenes.length > 4);
     $("[data-nc-hint]").textContent = typeOf(set).hint;
     $$("[data-nc-facing]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String(b.dataset.ncFacing === st.facing)); });
     $$("[data-nc-quality]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String(b.dataset.ncQuality === st.quality)); });
@@ -730,7 +724,6 @@ export async function startApp(ctx = {}) {
     recorder = null; stopping = false;
     if (clip?.blob?.size) {
       clips[which] = clip; final = null;
-      resetCut(which);
       const kept = await store.blobs.put(`clip:${which}`, clip);
       const next = st.scenes.find((s) => !clips[s.id]);
       toast(!kept ? "장면을 찍었어요. 이 태블릿에 임시 저장이 안 되니 '장면 저장'을 꼭 눌러요."
@@ -791,7 +784,6 @@ export async function startApp(ctx = {}) {
     clips[id] = { blob: file, duration, mime: file.type, loaded: true, hasAudio: true };
     await store.blobs.put(`clip:${id}`, clips[id]);
     final = null;
-    resetCut(id);
     paintFinish(); paintShoot();
     toast("장면에 영상을 넣었어요.");
   }
@@ -801,7 +793,7 @@ export async function startApp(ctx = {}) {
   /* ───── 3. 완성 ───── */
   const mergeCanvas = $("[data-nc-merge-canvas]"), finalVideo = $("[data-nc-final]");
   const usedIds = () => st.scenes.filter((s) => clips[s.id]).map((s) => s.id);
-  const usedClips = () => usedIds().map((id) => ({ ...clips[id], skip: st.autoCut ? activeCuts(cuts[id]) : [] }));
+  const usedClips = () => usedIds().map((id) => clips[id]);
   function paintFinish() {
     // 위 장면 카드(촬영 화면과 같은 모양): 눌러 고르고, 끌어 순서를 바꾼다. 안 찍은 장면은 빠진다
     const set = cur();
@@ -816,12 +808,10 @@ export async function startApp(ctx = {}) {
       shot.append(sceneThumb(s, s.bg, 160), el("b", "nc-sb__no", String(i + 1)));
       const txt = el("span", "nc-sb__txt");
       txt.append(el("span", "nc-sb__name", sceneName(st.scenes, s)),
-        el("small", `nc-sb__sub${c ? " is-done" : " is-off"}`, c ? `${cutLabel(s.id) || `✓ ${timeText(c.duration)}`}${c.loaded ? " 불러옴" : ""}` : "안 찍음 · 빠져요"));
+        el("small", `nc-sb__sub${c ? " is-done" : " is-off"}`, c ? `✓ ${timeText(c.duration)}${c.loaded ? " 불러옴" : ""}` : "안 찍음 · 빠져요"));
       card.append(shot, txt);
       return card;
     }));
-    $("[data-nc-fincards]").classList.toggle("is-many", st.scenes.length > 4);
-    paintCut();
     // 오른쪽: 고른 장면의 ▶ 보기 · 불러오기 · 저장
     const c = clips[set.id];
     $("[data-nc-pick]").textContent = `장면 ${noOf(set.id)} ${sceneName(st.scenes, set)} · ${c ? `${c.loaded ? "불러온 영상" : "찍은 장면"} ${timeText(c.duration)}${c.hasAudio === false ? " · 소리 없음" : ""}` : "안 찍음"}`;
@@ -845,10 +835,7 @@ export async function startApp(ctx = {}) {
     if (!final && !merging) {
       mergeCanvas.width = W; mergeCanvas.height = H;
       drawTitleCard(mergeCanvas.getContext("2d"), st, 1);
-      const kept = st.autoCut ? usedIds().reduce((t, id) => t + keptOf(id), 0) : 0;
-      $("[data-nc-info]").textContent = st.autoCut && kept
-        ? `'영상 합치기'를 누르면 자를 곳을 뺀 장면(약 ${timeText(kept)})이 시작·끝 화면과 이어진 영상이 만들어져요.`
-        : "'영상 합치기'를 누르면 시작 화면 + 찍은 장면(위 카드 순서대로) + 끝 화면이 이어진 영상이 만들어져요.";
+      $("[data-nc-info]").textContent = "'영상 합치기'를 누르면 시작 화면 + 찍은 장면(위 카드 순서대로) + 끝 화면이 이어진 영상이 만들어져요.";
     }
   }
   $("[data-nc-merge]").onclick = async () => {
@@ -862,10 +849,7 @@ export async function startApp(ctx = {}) {
     $("[data-nc-merging]").hidden = false;
     let alive = Date.now();
     try {
-      // 자동 컷 편집: 아직 자를 곳을 찾지 않은 장면이 있으면 먼저 찾는다
-      if (st.autoCut) { $("[data-nc-pct]").textContent = "자를 곳 찾는 중"; await ensureAllCuts(); }
       const list = usedClips();
-      if (merging.cancelled) throw Object.assign(new Error("cancelled"), { quiet: true });
       const out = await mergeClips({
         actx, canvas: mergeCanvas, clips: list, state: st, quality: outQuality || st.quality, signal: merging,
         onProgress: (p) => {
@@ -880,13 +864,11 @@ export async function startApp(ctx = {}) {
         finalUrl = URL.createObjectURL(final);
         finalVideo.src = finalUrl;
         const sound = out.withSound === out.clipCount ? "소리 있음" : out.withSound ? "소리 일부만" : "소리 없음";
-        $("[data-nc-info]").textContent = `길이 ${timeText(out.seconds)} · 크기 ${sizeText(final.size)} · ${sound}${list.some((c) => c.skip.length) ? " · 컷 편집함" : ""}`;
+        $("[data-nc-info]").textContent = `길이 ${timeText(out.seconds)} · 크기 ${sizeText(final.size)} · ${sound}`;
       } else if (!merging.cancelled) toast("영상을 합치지 못했어요. 화면을 켜 둔 채 다시 눌러 주세요.");
     } catch (e) {
-      if (!e?.quiet) {
-        console.warn("merge:", e);
-        toast("영상을 합치지 못했어요. 화면을 켜 둔 채 다시 눌러 주세요.");
-      }
+      console.warn("merge:", e);
+      toast("영상을 합치지 못했어요. 화면을 켜 둔 채 다시 눌러 주세요.");
     } finally {
       merging = null;
       actx.close?.().catch(() => {});
@@ -897,118 +879,6 @@ export async function startApp(ctx = {}) {
   $$("[data-nc-q]").forEach((b) => { b.onclick = () => { if (merging) return; outQuality = b.dataset.ncQ; paintFinish(); }; });
   $("[data-nc-cancel]").onclick = () => { if (merging) merging.cancelled = true; };
   $("[data-nc-download]").onclick = () => { if (final) askSave(final, baseName(st.show, "완성")); };
-
-  /* ───── 자동 컷 편집(완성): 빈 곳·다시 한 곳을 찾아 자르기. 자를 곳마다 켜고 끌 수 있다 ───── */
-  let cutQueue = Promise.resolve();
-  const finding = new Set();
-  /** 장면 영상이 바뀌면(다시 찍기·불러오기) 찾은 결과를 지우고, 켜 두었으면 다시 찾는다 */
-  function resetCut(id) {
-    if (cuts[id]) { delete cuts[id]; saveCuts(); }
-    ensureCut(id);
-  }
-  function ensureCut(id) {
-    const c = clips[id];
-    if (!st.autoCut || !c || cuts[id]?.v === CUT_VER || finding.has(id)) return cutQueue;
-    finding.add(id);
-    const blob = c.blob;
-    cutQueue = cutQueue.then(async () => {
-      let r;
-      try { r = await findCuts(blob); } catch (e) { console.warn("cut:", e); r = { ok: false, v: CUT_VER, cuts: [] }; }
-      finding.delete(id);
-      if (clips[id]?.blob !== blob) return;   // 찾는 동안 다시 찍었으면 버린다
-      cuts[id] = { v: r.v, ok: !!r.ok, silent: !!r.silent, cuts: r.cuts || [] };
-      saveCuts();
-      if (!merging) paintFinish();
-    });
-    return cutQueue;
-  }
-  const ensureAllCuts = () => { usedIds().forEach(ensureCut); return cutQueue; };
-  const keptOf = (id) => keptSeconds(clips[id]?.duration || 0, activeCuts(cuts[id]));
-  /** 완성 카드의 길이 글자: 컷 편집을 쓰면 "✂ 0:48" */
-  const cutLabel = (id) => (st.autoCut && activeCuts(cuts[id]).length ? `✂ ${timeText(keptOf(id))}` : "");
-
-  $$("[data-nc-autocut]").forEach((b) => {
-    b.onclick = () => {
-      if (merging) return;
-      st.autoCut = b.dataset.ncAutocut === "on"; final = null; save();
-      if (st.autoCut) ensureAllCuts();
-      paintFinish();
-    };
-  });
-  /** 길이 막대: 남기는 곳(앱 색) · 자르는 곳(빨강) · 끈 자를 곳(테두리 색), t 가 있으면 지금 자리 */
-  function drawCutBar(canvas, dur, list, t = -1) {
-    const w = canvas.width, h = canvas.height, cx = canvas.getContext("2d"), css = getComputedStyle(canvas);
-    const col = (v, d) => css.getPropertyValue(v).trim() || d;
-    cx.clearRect(0, 0, w, h);
-    cx.fillStyle = col("--as-acc", "#0071e3"); cx.fillRect(0, 0, w, h);
-    for (const c of list) {
-      cx.fillStyle = c.on ? col("--as-danger", "#d92d20") : col("--as-bd", "#ccc");
-      cx.fillRect((c.a / dur) * w, 0, Math.max(2, ((c.b - c.a) / dur) * w), h);
-    }
-    if (t >= 0) { cx.fillStyle = col("--as-ink", "#000"); cx.fillRect(Math.min(w - 3, (t / dur) * w), 0, 3, h); }
-  }
-  function paintCut() {
-    $$("[data-nc-autocut]").forEach((b) => { b.disabled = !!merging; b.setAttribute("aria-pressed", String((b.dataset.ncAutocut === "on") === st.autoCut)); });
-    const box = $("[data-nc-cut]"), id = cur().id, c = clips[id], r = cuts[id];
-    box.hidden = !st.autoCut || !c;
-    if (box.hidden) { box.replaceChildren(); return; }
-    if (!r) { ensureCut(id); box.replaceChildren(el("p", "nc-note nc-note--sm", "자를 곳을 찾는 중…")); return; }
-    if (!r.ok || r.silent || !r.cuts.length) {
-      box.replaceChildren(el("p", "nc-note nc-note--sm", !r.ok ? "이 장면은 소리를 읽지 못해 자르지 않아요." : r.silent ? "말소리가 없어 자를 곳을 찾지 못했어요." : "자를 곳이 없어요. 그대로 들어가요."));
-      return;
-    }
-    const on = r.cuts.filter((x) => x.on).length;
-    const head = el("p", "nc-note nc-note--sm", `자를 곳 ${on}/${r.cuts.length}군데 · ${timeText(c.duration)} → ${timeText(keptOf(id))}`);
-    const bar = el("canvas", "nc-cutbar"); bar.width = 600; bar.height = 24;
-    bar.setAttribute("role", "img"); bar.setAttribute("aria-label", "장면 길이 막대. 빨간 곳을 잘라요");
-    const list = el("div", "nc-cutlist");
-    list.setAttribute("role", "group"); list.setAttribute("aria-label", "자를 곳(눌러서 켜고 끄기)");
-    r.cuts.forEach((x) => {
-      const b = button("nc-cutitem", `${x.on ? "✂" : "○"} ${timeText(x.a)}–${timeText(x.b)} ${x.kind === "retake" ? "다시 한 곳" : "빈 곳"}`, () => {
-        if (merging) return;
-        x.on = !x.on; saveCuts(); final = null; paintFinish();
-      });
-      b.setAttribute("aria-pressed", String(x.on));
-      b.disabled = !!merging;
-      list.append(b);
-    });
-    const play = button("nc-chip", "▶ 컷 미리 보기", () => previewCut(id));
-    play.disabled = !!merging || !on;
-    box.replaceChildren(head, bar, list, play);
-    drawCutBar(bar, c.duration || 1, r.cuts);
-  }
-  /** 컷 미리 보기: 장면을 틀면서 자르는 곳은 건너뛴다(넘길 수 있으면 바로, 아니면 빨리 감기) */
-  function previewCut(id) {
-    const c = clips[id], r = cuts[id];
-    if (!c || !r) return;
-    const ranges = activeCuts(r), dur = c.duration || 1, url = URL.createObjectURL(c.blob);
-    const wrap = el("div", "nc-preview");
-    const video = el("video", "nc-video"); video.controls = true; video.playsInline = true; video.src = url;
-    const skipMsg = el("div", "nc-preview__skip", "✂ 자르는 곳을 건너뛰는 중");
-    skipMsg.hidden = true; skipMsg.setAttribute("aria-live", "polite");
-    const bar = el("canvas", "nc-cutbar"); bar.width = 800; bar.height = 20;
-    bar.setAttribute("aria-hidden", "true");
-    wrap.append(video, skipMsg);
-    let raf = 0, fast = false;
-    const tick = () => {
-      const t = video.currentTime, end = cutEndAt(ranges, t);
-      if (end >= 0 && !video.paused) {
-        if (end >= dur - 0.2) { video.pause(); fast = false; video.playbackRate = 1; skipMsg.hidden = true; }
-        else if (video.seekable.length && video.seekable.end(0) >= end) { video.currentTime = end; }
-        else if (!fast) { fast = true; video.playbackRate = 8; video.muted = true; skipMsg.hidden = false; }
-      } else if (end < 0 && fast) { fast = false; video.playbackRate = 1; video.muted = false; skipMsg.hidden = true; }
-      drawCutBar(bar, dur, r.cuts, t);
-      raf = requestAnimationFrame(tick);
-    };
-    const kept = keptOf(id);
-    openModal({
-      title: `${titleOf(id)} · 컷 미리 보기`, body: [wrap, bar, el("p", "nc-note nc-note--sm", `빨간 곳을 잘라 ${timeText(dur)} → ${timeText(kept)}. 자를 곳은 오른쪽 목록에서 켜고 꺼요.`)],
-      wide: true, large: true,
-      onClose: () => { cancelAnimationFrame(raf); video.pause(); URL.revokeObjectURL(url); },
-    });
-    tick();
-    video.play().catch(() => {});
-  }
 
   /* ───── 위쪽 메뉴: 학생 초대 · 새 방송 ───── */
   if (ctx.role !== "student") {
@@ -1021,10 +891,9 @@ export async function startApp(ctx = {}) {
     if (busy()) return;
     if (!(await ask({ title: "새 방송을 만들까요?", text: "장면·역할 분담·자막과 찍은 장면, 고른 사진이 이 태블릿에서 지워져요. 이미 저장한 영상 파일은 남아요.", ok: "지우고 새로 만들기", danger: true, large: true }))) return;
     for (const s of st.scenes) await dropSceneFiles(s.id);
-    st = Object.assign(defaultState(), { facing: st.facing, quality: st.quality, autoCut: st.autoCut });   // 카메라·화질·컷 편집은 기기 설정이라 그대로
+    st = Object.assign(defaultState(), { facing: st.facing, quality: st.quality });   // 카메라·화질은 기기 설정이라 그대로
     for (const s of st.scenes) await dropSceneFiles(s.id);
     outQuality = null; applyQuality();
-    cuts = {}; saveCuts();
     save();
     final = null; sceneId = st.scenes[0].id;
     go("ready");
@@ -1118,15 +987,3 @@ async function shrinkImage(file, max) {
   return new Promise((ok) => c.toBlob((b) => ok(b || file), "image/jpeg", 0.88));
 }
 
-/** 저장해 둔 컷 편집 결과 정리(모양이 깨졌으면 버린다. 다시 찾으면 된다) */
-function cleanCuts(saved) {
-  const out = {};
-  if (!saved || typeof saved !== "object") return out;
-  for (const [id, r] of Object.entries(saved)) {
-    if (!/^[a-z0-9]{1,24}$/.test(id) || !r || typeof r !== "object" || !Array.isArray(r.cuts)) continue;
-    const list = r.cuts.filter((c) => c && Number.isFinite(c.a) && Number.isFinite(c.b) && c.b > c.a)
-      .map((c) => ({ a: c.a, b: c.b, kind: c.kind === "retake" ? "retake" : "silence", on: c.on !== false }));
-    out[id] = { v: Number(r.v) || 0, ok: r.ok !== false, silent: r.silent === true, cuts: list };
-  }
-  return out;
-}
