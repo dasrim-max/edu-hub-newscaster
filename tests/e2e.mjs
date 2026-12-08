@@ -58,7 +58,8 @@ try {
   // 4. 촬영 화면: 장면 띠 + ＋ 장면 추가 → 새 장면이 골라짐
   await p.click('.nc-step[data-go="shoot"]');
   await p.waitForTimeout(800);
-  assert.ok((await p.getAttribute("[data-nc-scenes]", "class")).includes("is-many"));
+  // 배치 시안 B: 장면 띠는 6칸 격자(12개면 두 줄)
+  assert.match(await p.evaluate(() => getComputedStyle(document.querySelector("[data-nc-scenes]")).gridTemplateColumns.split(" ").length + ""), /^6$/);
   await p.click("[data-nc-scenes] .nc-sb--add");
   await p.click(".nc-addtype__btn >> nth=0");
   await p.waitForTimeout(400);

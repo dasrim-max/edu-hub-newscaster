@@ -614,7 +614,6 @@ export async function startApp(ctx = {}) {
       add.disabled = locked;
       return add;
     })()] : []));
-    $("[data-nc-scenes]").classList.toggle("is-many", st.scenes.length > 4);
     $("[data-nc-hint]").textContent = typeOf(set).hint;
     $$("[data-nc-facing]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String(b.dataset.ncFacing === st.facing)); });
     $$("[data-nc-quality]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String(b.dataset.ncQuality === st.quality)); });
@@ -813,7 +812,6 @@ export async function startApp(ctx = {}) {
       card.append(shot, txt);
       return card;
     }));
-    $("[data-nc-fincards]").classList.toggle("is-many", st.scenes.length > 4);
     // 오른쪽: 고른 장면의 ▶ 보기 · 불러오기 · 저장
     const c = clips[set.id];
     $("[data-nc-pick]").textContent = `장면 ${noOf(set.id)} ${sceneName(st.scenes, set)} · ${c ? `${c.loaded ? "불러온 영상" : "찍은 장면"} ${timeText(c.duration)}${c.hasAudio === false ? " · 소리 없음" : ""}` : "안 찍음"}`;
