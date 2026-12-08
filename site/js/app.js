@@ -1,4 +1,4 @@
-// 화면 흐름: 1 방송 설정(장면 순서·역할 분담) → 2 촬영(장면마다) → 3 완성(순서 다듬기·합치기·저장).
+// 화면 흐름: 1 방송 설정(장면 수·순서·역할 분담) → 2 촬영(장면마다, 장면 더하기) → 3 완성(순서 다듬기·자동 컷 편집·합치기·저장).
 // 장면은 스토리보드(카드)로 보여 주고, 카드를 누르면 고르기, 끌면(마우스·손가락) 순서 바꾸기.
 // 영상·사진·입력한 글은 서버에 올리지 않고 이 태블릿에만 둔다(공통 local 모듈). 입력한 글은 textContent·캔버스로만 쓴다.
 import { local } from "/shared/local.js";
@@ -9,6 +9,7 @@ import { drawStage, tagBoxes } from "./stage.js";
 import { Camera, Cutout } from "./camera.js";
 import { ClipRecorder, mergeClips, canRecord, extOf, downloadFile, sizeText, timeText } from "./record.js";
 import { recoverFromCrash } from "./guard.js";
+import { CUT_VER, findCuts, activeCuts, keptSeconds, cutEndAt } from "./cut.js";
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -96,6 +97,9 @@ export async function startApp(ctx = {}) {
   const save = () => store.set("state", st);
   await loadPhotos();   // 기본 배경 사진 6장(고르기 칸 그림에도 쓴다)
   const clips = {};      // 장면 번호 → 찍은(불러온) 영상
+  // 자동 컷 편집 결과: 장면 번호 → { v, ok, silent, cuts: [{ a, b, kind, on }] } (이 기기에만, 찍은 영상이 바뀌면 다시 찾는다)
+  let cuts = cleanCuts(store.get("cuts"));
+  const saveCuts = () => store.set("cuts", cuts);
   const myPhotos = {};   // 장면 번호 → 학생이 고른 배경 사진
   for (const s of st.scenes) await loadSceneFiles(s.id);
   async function loadSceneFiles(id) {
@@ -106,6 +110,7 @@ export async function startApp(ctx = {}) {
   }
   async function dropSceneFiles(id) {
     delete clips[id]; delete myPhotos[id];
+    if (cuts[id]) { delete cuts[id]; saveCuts(); }
     await store.blobs.del(`clip:${id}`); await store.blobs.del(`photo:${id}`);
   }
 
@@ -166,6 +171,55 @@ export async function startApp(ctx = {}) {
       cards.push(add);
     }
     box.replaceChildren(...cards);
+    if (mode === "setup") paintCount();
+  }
+  /** 장면 수 고르기(－ N ＋): 정한 수만큼 장면을 만들어 촬영 준비를 한다 */
+  function paintCount() {
+    const n = st.scenes.length, locked = busy();
+    $("[data-nc-count-n]").textContent = `${n}개`;
+    $("[data-nc-count-dn]").disabled = locked || n <= 1;
+    $("[data-nc-count-up]").disabled = locked || n >= MAX_SCENES;
+  }
+  // 새로 더하는 장면 종류: 뉴스룸 → 기자 인터뷰 → 뉴스룸 … 번갈아(뉴스 순서처럼). 종류는 장면 편집에서 바꾼다
+  const nextType = () => (st.scenes[st.scenes.length - 1]?.type === "studio" ? "street" : "studio");
+  async function setCount(n) {
+    if (busy()) return;
+    n = Math.max(1, Math.min(MAX_SCENES, n));
+    if (n > st.scenes.length) {
+      while (st.scenes.length < n) { const s = newScene(nextType()); st.scenes.push(s); sceneId = s.id; }
+      final = null; save(); renderSetup(); paintShoot();
+      toast(`장면 ${st.scenes.length}개로 준비했어요. 장면을 눌러 종류·이름·등장인물을 정해요.`);
+      return;
+    }
+    // 줄일 때는 맨 뒤 장면부터 하나씩(찍은 영상·고른 사진이 있으면 묻는다)
+    while (st.scenes.length > n) {
+      const s = st.scenes[st.scenes.length - 1];
+      if ((clips[s.id] || myPhotos[s.id]) && !(await ask({ title: `장면 ${eul(st.scenes.length)} 지울까요?`, text: `${titleOf(s.id)}: 이 장면에서 찍은 영상과 고른 사진도 이 태블릿에서 지워져요. 남기려면 먼저 '장면 저장'을 해요.`, ok: "지우기", danger: true, large: true }))) break;
+      st.scenes.pop();
+      await dropSceneFiles(s.id);
+    }
+    if (!st.scenes.some((s) => s.id === sceneId)) sceneId = st.scenes[st.scenes.length - 1].id;
+    final = null; save(); renderSetup(); paintShoot();
+  }
+  $("[data-nc-count-dn]").onclick = () => setCount(st.scenes.length - 1);
+  $("[data-nc-count-up]").onclick = () => setCount(st.scenes.length + 1);
+  /** 장면 종류 바꾸기: 이름·자막·배치는 그대로, 적어 둔 사람 이름은 등장인물(역할 + 이름)로 옮겨 남긴다 */
+  function changeType(s, type) {
+    if (busy() || s.type === type) return;
+    const fresh = newScene(type, s.id);
+    Object.assign(fresh, { name: s.name, caption: s.caption, pos: s.pos, size: s.size, useBg: s.useBg, tags: s.tags || {} });
+    if (s.bg === "photo") fresh.bg = "photo";
+    const moved = [];
+    for (const r of typeOf(s).roles) {
+      const name = (s.people[r.id] || "").trim();
+      if (!name) continue;
+      if (r.id in fresh.people) fresh.people[r.id] = name;
+      else moved.push({ role: r.label.replace(/\s*\d+$/, ""), name });
+    }
+    const cast = [...moved, ...s.cast.filter((c) => c.role.trim() || c.name.trim())];
+    if (cast.length || type !== "custom") fresh.cast = cast.slice(0, maxCast(fresh));
+    st.scenes[st.scenes.indexOf(s)] = fresh;
+    sceneChanged();
   }
   /** 끌어서 바꾼 순서를 저장하고 모든 화면을 다시 그린다 */
   function reorder(ids) {
@@ -203,9 +257,14 @@ export async function startApp(ctx = {}) {
         s.name = preset.label; s.bg = preset.id;
         s.cast = (CUSTOM_PRESETS[preset.id] || [""]).map((role) => ({ role, name: "" }));
       }
-      st.scenes.push(s); sceneId = s.id; final = null; save();
-      renderBoard("setup"); renderEditor();
-      toast(type === "custom" ? `장면 ${eul(st.scenes.length)} 넣었어요. 아래에서 장면 이름과 등장인물을 적어요.` : `장면 ${eul(st.scenes.length)} 넣었어요. 아래에서 장면 이름과 나오는 사람을 정해요.`);
+      st.scenes.push(s); sceneId = s.id;
+      added(type === "custom" ? `장면 ${eul(st.scenes.length)} 넣었어요. 아래에서 장면 이름과 등장인물을 적어요.` : `장면 ${eul(st.scenes.length)} 넣었어요. 아래에서 장면 이름과 나오는 사람을 정해요.`);
+    };
+    // 넣은 뒤: 촬영 화면에서 넣었으면 그 장면을 바로 찍을 수 있게 고르고, 이름·등장인물은 방송 설정에서 정한다고 알려 준다
+    const added = (msg) => {
+      final = null; save();
+      if (view === "shoot") { changed(); toast(`장면 ${eul(st.scenes.length)} 넣었어요. 이름·등장인물은 '1 방송 설정'에서 정해요.`); }
+      else { renderBoard("setup"); renderEditor(); toast(msg); }
     };
     const choices = el("div", "nc-addtype");
     for (const [type, t] of Object.entries(SCENE_TYPES)) {
@@ -238,9 +297,8 @@ export async function startApp(ctx = {}) {
           sc.bg = "photo";
           myPhotos[sc.id] = img;
           await store.blobs.put(`photo:${sc.id}`, small);
-          st.scenes.push(sc); sceneId = sc.id; final = null; save();
-          renderBoard("setup"); renderEditor();
-          toast(`장면 ${eul(st.scenes.length)} 넣었어요. 장면 이름과 등장인물을 적어요.`);
+          st.scenes.push(sc); sceneId = sc.id;
+          added(`장면 ${eul(st.scenes.length)} 넣었어요. 장면 이름과 등장인물을 적어요.`);
         } catch { toast("사진을 열지 못했어요. 다른 사진을 골라 주세요."); }
       });
       const plus = el("span", "nc-addtype__plus", "＋");
@@ -281,6 +339,16 @@ export async function startApp(ctx = {}) {
 
     // 왼쪽: 등장인물만(모든 장면 같은 모양). 두 칸씩: 정해진 역할 → 더한 등장인물(역할 + 이름) → 카메라맨(맨 뒤)
     const people = el("div", "nc-editor__people");
+    // 맨 위 한 줄: 장면 종류(뉴스룸 · 기자 인터뷰 · 직접 만든 장면): 장면 수로 만든 장면도 여기서 바꾼다
+    const kind = el("div", "nc-set nc-kind"), kinds = el("div", "nc-mini");
+    kinds.setAttribute("role", "group"); kinds.setAttribute("aria-label", `장면 ${n} 종류`);
+    for (const [type, t] of Object.entries(SCENE_TYPES)) {
+      const b = button("nc-chip", type === "custom" ? "직접 만들기" : t.label, () => changeType(s, type));
+      b.setAttribute("aria-pressed", String(s.type === type));
+      b.disabled = locked;
+      kinds.append(b);
+    }
+    kind.append(el("span", "nc-set__k", "종류"), kinds);
     const castHead = el("div", "nc-editor__k");
     castHead.append(el("span", null, "등장인물"));
     people.append(castHead);
@@ -345,7 +413,7 @@ export async function startApp(ctx = {}) {
 
     // 두 칸 두 줄: [장면 N + 이름 | 배경·데스크] / [등장인물 | 배경 고르기]
     const body = el("div", `nc-editor__grid is-${s.type}`);
-    body.append(head, top, people, bg);
+    body.append(kind, head, top, people, bg);
     box.replaceChildren(body);
     fitCards();   // 그린 바로 뒤 크기를 재서 칸 수를 고른다
   }
@@ -543,7 +611,15 @@ export async function startApp(ctx = {}) {
       txt.append(el("span", "nc-sb__name", sceneName(st.scenes, s)), el("small", `nc-sb__sub${c ? " is-done" : " is-off"}`, c ? `✓ ${timeText(c.duration)}` : "안 찍음"));
       b.append(shot, txt);
       return b;
-    }));
+    }), ...(st.scenes.length < MAX_SCENES ? [(() => {
+      // 맨 끝: 장면 더하기(촬영하다가 필요한 만큼)
+      const add = button("nc-sb nc-sb--shoot nc-sb--add", null, addScene);
+      add.append(el("b", "nc-sb__plus", "＋"), el("span", "nc-sb__name", "장면 추가"));
+      add.setAttribute("aria-label", `장면 추가 (지금 ${st.scenes.length}개, ${MAX_SCENES}개까지)`);
+      add.disabled = locked;
+      return add;
+    })()] : []));
+    $("[data-nc-scenes]").classList.toggle("is-many", st.scenes.length > 4);
     $("[data-nc-hint]").textContent = typeOf(set).hint;
     $$("[data-nc-facing]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String(b.dataset.ncFacing === st.facing)); });
     $$("[data-nc-quality]").forEach((b) => { b.disabled = locked; b.setAttribute("aria-pressed", String(b.dataset.ncQuality === st.quality)); });
@@ -654,6 +730,7 @@ export async function startApp(ctx = {}) {
     recorder = null; stopping = false;
     if (clip?.blob?.size) {
       clips[which] = clip; final = null;
+      resetCut(which);
       const kept = await store.blobs.put(`clip:${which}`, clip);
       const next = st.scenes.find((s) => !clips[s.id]);
       toast(!kept ? "장면을 찍었어요. 이 태블릿에 임시 저장이 안 되니 '장면 저장'을 꼭 눌러요."
@@ -714,6 +791,7 @@ export async function startApp(ctx = {}) {
     clips[id] = { blob: file, duration, mime: file.type, loaded: true, hasAudio: true };
     await store.blobs.put(`clip:${id}`, clips[id]);
     final = null;
+    resetCut(id);
     paintFinish(); paintShoot();
     toast("장면에 영상을 넣었어요.");
   }
@@ -722,7 +800,8 @@ export async function startApp(ctx = {}) {
 
   /* ───── 3. 완성 ───── */
   const mergeCanvas = $("[data-nc-merge-canvas]"), finalVideo = $("[data-nc-final]");
-  const usedClips = () => st.scenes.filter((s) => clips[s.id]).map((s) => clips[s.id]);
+  const usedIds = () => st.scenes.filter((s) => clips[s.id]).map((s) => s.id);
+  const usedClips = () => usedIds().map((id) => ({ ...clips[id], skip: st.autoCut ? activeCuts(cuts[id]) : [] }));
   function paintFinish() {
     // 위 장면 카드(촬영 화면과 같은 모양): 눌러 고르고, 끌어 순서를 바꾼다. 안 찍은 장면은 빠진다
     const set = cur();
@@ -737,10 +816,12 @@ export async function startApp(ctx = {}) {
       shot.append(sceneThumb(s, s.bg, 160), el("b", "nc-sb__no", String(i + 1)));
       const txt = el("span", "nc-sb__txt");
       txt.append(el("span", "nc-sb__name", sceneName(st.scenes, s)),
-        el("small", `nc-sb__sub${c ? " is-done" : " is-off"}`, c ? `✓ ${timeText(c.duration)}${c.loaded ? " 불러옴" : ""}` : "안 찍음 · 빠져요"));
+        el("small", `nc-sb__sub${c ? " is-done" : " is-off"}`, c ? `${cutLabel(s.id) || `✓ ${timeText(c.duration)}`}${c.loaded ? " 불러옴" : ""}` : "안 찍음 · 빠져요"));
       card.append(shot, txt);
       return card;
     }));
+    $("[data-nc-fincards]").classList.toggle("is-many", st.scenes.length > 4);
+    paintCut();
     // 오른쪽: 고른 장면의 ▶ 보기 · 불러오기 · 저장
     const c = clips[set.id];
     $("[data-nc-pick]").textContent = `장면 ${noOf(set.id)} ${sceneName(st.scenes, set)} · ${c ? `${c.loaded ? "불러온 영상" : "찍은 장면"} ${timeText(c.duration)}${c.hasAudio === false ? " · 소리 없음" : ""}` : "안 찍음"}`;
@@ -764,12 +845,14 @@ export async function startApp(ctx = {}) {
     if (!final && !merging) {
       mergeCanvas.width = W; mergeCanvas.height = H;
       drawTitleCard(mergeCanvas.getContext("2d"), st, 1);
-      $("[data-nc-info]").textContent = "'영상 합치기'를 누르면 시작 화면 + 찍은 장면(위 카드 순서대로) + 끝 화면이 이어진 영상이 만들어져요.";
+      const kept = st.autoCut ? usedIds().reduce((t, id) => t + keptOf(id), 0) : 0;
+      $("[data-nc-info]").textContent = st.autoCut && kept
+        ? `'영상 합치기'를 누르면 자를 곳을 뺀 장면(약 ${timeText(kept)})이 시작·끝 화면과 이어진 영상이 만들어져요.`
+        : "'영상 합치기'를 누르면 시작 화면 + 찍은 장면(위 카드 순서대로) + 끝 화면이 이어진 영상이 만들어져요.";
     }
   }
   $("[data-nc-merge]").onclick = async () => {
-    const list = usedClips();
-    if (!list.length || merging) return;
+    if (!usedIds().length || merging) return;
     // 브라우저는 누른 그 순간에만 소리를 켤 수 있어서 여기서 만든다
     const actx = new (window.AudioContext || window.webkitAudioContext)();
     actx.resume?.();
@@ -779,6 +862,10 @@ export async function startApp(ctx = {}) {
     $("[data-nc-merging]").hidden = false;
     let alive = Date.now();
     try {
+      // 자동 컷 편집: 아직 자를 곳을 찾지 않은 장면이 있으면 먼저 찾는다
+      if (st.autoCut) { $("[data-nc-pct]").textContent = "자를 곳 찾는 중"; await ensureAllCuts(); }
+      const list = usedClips();
+      if (merging.cancelled) throw Object.assign(new Error("cancelled"), { quiet: true });
       const out = await mergeClips({
         actx, canvas: mergeCanvas, clips: list, state: st, quality: outQuality || st.quality, signal: merging,
         onProgress: (p) => {
@@ -793,11 +880,13 @@ export async function startApp(ctx = {}) {
         finalUrl = URL.createObjectURL(final);
         finalVideo.src = finalUrl;
         const sound = out.withSound === out.clipCount ? "소리 있음" : out.withSound ? "소리 일부만" : "소리 없음";
-        $("[data-nc-info]").textContent = `길이 ${timeText(out.seconds)} · 크기 ${sizeText(final.size)} · ${sound}`;
+        $("[data-nc-info]").textContent = `길이 ${timeText(out.seconds)} · 크기 ${sizeText(final.size)} · ${sound}${list.some((c) => c.skip.length) ? " · 컷 편집함" : ""}`;
       } else if (!merging.cancelled) toast("영상을 합치지 못했어요. 화면을 켜 둔 채 다시 눌러 주세요.");
     } catch (e) {
-      console.warn("merge:", e);
-      toast("영상을 합치지 못했어요. 화면을 켜 둔 채 다시 눌러 주세요.");
+      if (!e?.quiet) {
+        console.warn("merge:", e);
+        toast("영상을 합치지 못했어요. 화면을 켜 둔 채 다시 눌러 주세요.");
+      }
     } finally {
       merging = null;
       actx.close?.().catch(() => {});
@@ -808,6 +897,118 @@ export async function startApp(ctx = {}) {
   $$("[data-nc-q]").forEach((b) => { b.onclick = () => { if (merging) return; outQuality = b.dataset.ncQ; paintFinish(); }; });
   $("[data-nc-cancel]").onclick = () => { if (merging) merging.cancelled = true; };
   $("[data-nc-download]").onclick = () => { if (final) askSave(final, baseName(st.show, "완성")); };
+
+  /* ───── 자동 컷 편집(완성): 빈 곳·다시 한 곳을 찾아 자르기. 자를 곳마다 켜고 끌 수 있다 ───── */
+  let cutQueue = Promise.resolve();
+  const finding = new Set();
+  /** 장면 영상이 바뀌면(다시 찍기·불러오기) 찾은 결과를 지우고, 켜 두었으면 다시 찾는다 */
+  function resetCut(id) {
+    if (cuts[id]) { delete cuts[id]; saveCuts(); }
+    ensureCut(id);
+  }
+  function ensureCut(id) {
+    const c = clips[id];
+    if (!st.autoCut || !c || cuts[id]?.v === CUT_VER || finding.has(id)) return cutQueue;
+    finding.add(id);
+    const blob = c.blob;
+    cutQueue = cutQueue.then(async () => {
+      let r;
+      try { r = await findCuts(blob); } catch (e) { console.warn("cut:", e); r = { ok: false, v: CUT_VER, cuts: [] }; }
+      finding.delete(id);
+      if (clips[id]?.blob !== blob) return;   // 찾는 동안 다시 찍었으면 버린다
+      cuts[id] = { v: r.v, ok: !!r.ok, silent: !!r.silent, cuts: r.cuts || [] };
+      saveCuts();
+      if (!merging) paintFinish();
+    });
+    return cutQueue;
+  }
+  const ensureAllCuts = () => { usedIds().forEach(ensureCut); return cutQueue; };
+  const keptOf = (id) => keptSeconds(clips[id]?.duration || 0, activeCuts(cuts[id]));
+  /** 완성 카드의 길이 글자: 컷 편집을 쓰면 "✂ 0:48" */
+  const cutLabel = (id) => (st.autoCut && activeCuts(cuts[id]).length ? `✂ ${timeText(keptOf(id))}` : "");
+
+  $$("[data-nc-autocut]").forEach((b) => {
+    b.onclick = () => {
+      if (merging) return;
+      st.autoCut = b.dataset.ncAutocut === "on"; final = null; save();
+      if (st.autoCut) ensureAllCuts();
+      paintFinish();
+    };
+  });
+  /** 길이 막대: 남기는 곳(앱 색) · 자르는 곳(빨강) · 끈 자를 곳(테두리 색), t 가 있으면 지금 자리 */
+  function drawCutBar(canvas, dur, list, t = -1) {
+    const w = canvas.width, h = canvas.height, cx = canvas.getContext("2d"), css = getComputedStyle(canvas);
+    const col = (v, d) => css.getPropertyValue(v).trim() || d;
+    cx.clearRect(0, 0, w, h);
+    cx.fillStyle = col("--as-acc", "#0071e3"); cx.fillRect(0, 0, w, h);
+    for (const c of list) {
+      cx.fillStyle = c.on ? col("--as-danger", "#d92d20") : col("--as-bd", "#ccc");
+      cx.fillRect((c.a / dur) * w, 0, Math.max(2, ((c.b - c.a) / dur) * w), h);
+    }
+    if (t >= 0) { cx.fillStyle = col("--as-ink", "#000"); cx.fillRect(Math.min(w - 3, (t / dur) * w), 0, 3, h); }
+  }
+  function paintCut() {
+    $$("[data-nc-autocut]").forEach((b) => { b.disabled = !!merging; b.setAttribute("aria-pressed", String((b.dataset.ncAutocut === "on") === st.autoCut)); });
+    const box = $("[data-nc-cut]"), id = cur().id, c = clips[id], r = cuts[id];
+    box.hidden = !st.autoCut || !c;
+    if (box.hidden) { box.replaceChildren(); return; }
+    if (!r) { ensureCut(id); box.replaceChildren(el("p", "nc-note nc-note--sm", "자를 곳을 찾는 중…")); return; }
+    if (!r.ok || r.silent || !r.cuts.length) {
+      box.replaceChildren(el("p", "nc-note nc-note--sm", !r.ok ? "이 장면은 소리를 읽지 못해 자르지 않아요." : r.silent ? "말소리가 없어 자를 곳을 찾지 못했어요." : "자를 곳이 없어요. 그대로 들어가요."));
+      return;
+    }
+    const on = r.cuts.filter((x) => x.on).length;
+    const head = el("p", "nc-note nc-note--sm", `자를 곳 ${on}/${r.cuts.length}군데 · ${timeText(c.duration)} → ${timeText(keptOf(id))}`);
+    const bar = el("canvas", "nc-cutbar"); bar.width = 600; bar.height = 24;
+    bar.setAttribute("role", "img"); bar.setAttribute("aria-label", "장면 길이 막대. 빨간 곳을 잘라요");
+    const list = el("div", "nc-cutlist");
+    list.setAttribute("role", "group"); list.setAttribute("aria-label", "자를 곳(눌러서 켜고 끄기)");
+    r.cuts.forEach((x) => {
+      const b = button("nc-cutitem", `${x.on ? "✂" : "○"} ${timeText(x.a)}–${timeText(x.b)} ${x.kind === "retake" ? "다시 한 곳" : "빈 곳"}`, () => {
+        if (merging) return;
+        x.on = !x.on; saveCuts(); final = null; paintFinish();
+      });
+      b.setAttribute("aria-pressed", String(x.on));
+      b.disabled = !!merging;
+      list.append(b);
+    });
+    const play = button("nc-chip", "▶ 컷 미리 보기", () => previewCut(id));
+    play.disabled = !!merging || !on;
+    box.replaceChildren(head, bar, list, play);
+    drawCutBar(bar, c.duration || 1, r.cuts);
+  }
+  /** 컷 미리 보기: 장면을 틀면서 자르는 곳은 건너뛴다(넘길 수 있으면 바로, 아니면 빨리 감기) */
+  function previewCut(id) {
+    const c = clips[id], r = cuts[id];
+    if (!c || !r) return;
+    const ranges = activeCuts(r), dur = c.duration || 1, url = URL.createObjectURL(c.blob);
+    const wrap = el("div", "nc-preview");
+    const video = el("video", "nc-video"); video.controls = true; video.playsInline = true; video.src = url;
+    const skipMsg = el("div", "nc-preview__skip", "✂ 자르는 곳을 건너뛰는 중");
+    skipMsg.hidden = true; skipMsg.setAttribute("aria-live", "polite");
+    const bar = el("canvas", "nc-cutbar"); bar.width = 800; bar.height = 20;
+    bar.setAttribute("aria-hidden", "true");
+    wrap.append(video, skipMsg);
+    let raf = 0, fast = false;
+    const tick = () => {
+      const t = video.currentTime, end = cutEndAt(ranges, t);
+      if (end >= 0 && !video.paused) {
+        if (end >= dur - 0.2) { video.pause(); fast = false; video.playbackRate = 1; skipMsg.hidden = true; }
+        else if (video.seekable.length && video.seekable.end(0) >= end) { video.currentTime = end; }
+        else if (!fast) { fast = true; video.playbackRate = 8; video.muted = true; skipMsg.hidden = false; }
+      } else if (end < 0 && fast) { fast = false; video.playbackRate = 1; video.muted = false; skipMsg.hidden = true; }
+      drawCutBar(bar, dur, r.cuts, t);
+      raf = requestAnimationFrame(tick);
+    };
+    const kept = keptOf(id);
+    openModal({
+      title: `${titleOf(id)} · 컷 미리 보기`, body: [wrap, bar, el("p", "nc-note nc-note--sm", `빨간 곳을 잘라 ${timeText(dur)} → ${timeText(kept)}. 자를 곳은 오른쪽 목록에서 켜고 꺼요.`)],
+      wide: true, large: true,
+      onClose: () => { cancelAnimationFrame(raf); video.pause(); URL.revokeObjectURL(url); },
+    });
+    tick();
+    video.play().catch(() => {});
+  }
 
   /* ───── 위쪽 메뉴: 학생 초대 · 새 방송 ───── */
   if (ctx.role !== "student") {
@@ -820,9 +1021,10 @@ export async function startApp(ctx = {}) {
     if (busy()) return;
     if (!(await ask({ title: "새 방송을 만들까요?", text: "장면·역할 분담·자막과 찍은 장면, 고른 사진이 이 태블릿에서 지워져요. 이미 저장한 영상 파일은 남아요.", ok: "지우고 새로 만들기", danger: true, large: true }))) return;
     for (const s of st.scenes) await dropSceneFiles(s.id);
-    st = Object.assign(defaultState(), { facing: st.facing, quality: st.quality });   // 카메라·화질은 기기 설정이라 그대로
+    st = Object.assign(defaultState(), { facing: st.facing, quality: st.quality, autoCut: st.autoCut });   // 카메라·화질·컷 편집은 기기 설정이라 그대로
     for (const s of st.scenes) await dropSceneFiles(s.id);
     outQuality = null; applyQuality();
+    cuts = {}; saveCuts();
     save();
     final = null; sceneId = st.scenes[0].id;
     go("ready");
@@ -914,4 +1116,17 @@ async function shrinkImage(file, max) {
   c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(img.src);
   return new Promise((ok) => c.toBlob((b) => ok(b || file), "image/jpeg", 0.88));
+}
+
+/** 저장해 둔 컷 편집 결과 정리(모양이 깨졌으면 버린다. 다시 찾으면 된다) */
+function cleanCuts(saved) {
+  const out = {};
+  if (!saved || typeof saved !== "object") return out;
+  for (const [id, r] of Object.entries(saved)) {
+    if (!/^[a-z0-9]{1,24}$/.test(id) || !r || typeof r !== "object" || !Array.isArray(r.cuts)) continue;
+    const list = r.cuts.filter((c) => c && Number.isFinite(c.a) && Number.isFinite(c.b) && c.b > c.a)
+      .map((c) => ({ a: c.a, b: c.b, kind: c.kind === "retake" ? "retake" : "silence", on: c.on !== false }));
+    out[id] = { v: Number(r.v) || 0, ok: r.ok !== false, silent: r.silent === true, cuts: list };
+  }
+  return out;
 }
