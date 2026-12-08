@@ -73,6 +73,17 @@ node scripts/dev.mjs
 
 `http://localhost:8788/newscaster/` 를 연다(로그인 없이 열림). 태블릿에서 카메라를 쓰려면 https 주소(배포한 사이트)가 필요하다.
 
+## 시험
+- **컷 찾기 시험**(브라우저 없이 Node 만, 1초 안): `node --test tests/cut.test.mjs`
+  - 시험 소리 `tests/fixtures/speech.wav`(47초, 한국어 합성 음성): 앞뒤 빈 곳, 중간 3초 침묵, 더듬다 다시 한 말, 두 문장을 처음부터 다시 찍은 곳, 앞이 비슷한 다른 문장("오늘은 날씨가…/오늘은 급식으로…" — 자르면 안 됨)
+  - 소음을 섞어도, 앞에 완전한 무음이 붙어도, 말소리가 없어도 맞게 나오는지, 켜 둔 곳만 자르는지
+  - `cut.js` 의 기준 값을 고치면 꼭 돌린다
+- **화면 자동 시험**(크롬, 약 1분): `node tests/e2e.mjs` — playwright 가 있어야 한다(`npm i -g playwright` 후 `npx playwright install chromium`). 포털 저장소가 옆 폴더(`../edu-hub`)에 있어야 한다
+  - 장면 수 2→6→5, 종류 바꾸기, 촬영 화면 장면 추가, 시험 영상 `tests/fixtures/clip.webm` 불러오기 → 자동 컷 5군데 → 하나 끄기 → 컷 미리 보기 → 합치기(길이 확인), 휴대폰 폭
+  - `SHOTS=1 node tests/e2e.mjs` 이면 `tests/shots/` 에 화면 사진(저장소에는 안 올림)
+- 시험 파일 다시 만들기(보통은 필요 없음): `bash tests/make-fixtures.sh` (espeak-ng·ffmpeg 필요)
+- 자동 시험은 합성 음성이라, 실제 태블릿·학생 목소리 확인(아래 "배포 전에 할 일")은 따로 한다
+
 ## 기술 메모
 - `site/js/camera.js`, `record.js`, 뉴스룸 그림(`art.js`)은 포털 `apps/weathercast` 에서 가져왔다.
 - 인터뷰 사진은 오른쪽 아래 표시와 학교 사진의 검은 띠가 나오지 않게 잘라 쓴다(`art.js` 의 `crop`).
@@ -85,3 +96,4 @@ node scripts/dev.mjs
 - [ ] 관리자 "앱 등록"(slug `newscaster`, 주소 `/newscaster/`, 첫 화면 사진)
 - [ ] 학생 수업 흐름 틀(`join.js`)의 `allow` 에 카메라·마이크가 있는지 확인(지금 포털에 `camera; microphone` 있음)
 - [ ] 갤럭시 탭에서 촬영·합치기·저장, 앱 설치, 인터넷 끄고 열기 확인
+- [ ] (v1.1) 갤럭시 탭에서 일부러 더듬고 다시 말한 장면 → 자동 컷 편집 목록·컷 미리 보기 → 합친 영상의 소리·입 모양이 자른 자리에서 맞는지
